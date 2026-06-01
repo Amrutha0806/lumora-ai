@@ -9,38 +9,157 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as BloomRouteImport } from './routes/bloom'
+import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppTodayRouteImport } from './routes/_app.today'
+import { Route as AppMeRouteImport } from './routes/_app.me'
+import { Route as AppLumiRouteImport } from './routes/_app.lumi'
+import { Route as AppGardenRouteImport } from './routes/_app.garden'
+import { Route as AppExploreRouteImport } from './routes/_app.explore'
 
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BloomRoute = BloomRouteImport.update({
+  id: '/bloom',
+  path: '/bloom',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppTodayRoute = AppTodayRouteImport.update({
+  id: '/today',
+  path: '/today',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMeRoute = AppMeRouteImport.update({
+  id: '/me',
+  path: '/me',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLumiRoute = AppLumiRouteImport.update({
+  id: '/lumi',
+  path: '/lumi',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGardenRoute = AppGardenRouteImport.update({
+  id: '/garden',
+  path: '/garden',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExploreRoute = AppExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/bloom': typeof BloomRoute
+  '/onboarding': typeof OnboardingRoute
+  '/explore': typeof AppExploreRoute
+  '/garden': typeof AppGardenRoute
+  '/lumi': typeof AppLumiRoute
+  '/me': typeof AppMeRoute
+  '/today': typeof AppTodayRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/bloom': typeof BloomRoute
+  '/onboarding': typeof OnboardingRoute
+  '/explore': typeof AppExploreRoute
+  '/garden': typeof AppGardenRoute
+  '/lumi': typeof AppLumiRoute
+  '/me': typeof AppMeRoute
+  '/today': typeof AppTodayRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/bloom': typeof BloomRoute
+  '/onboarding': typeof OnboardingRoute
+  '/_app/explore': typeof AppExploreRoute
+  '/_app/garden': typeof AppGardenRoute
+  '/_app/lumi': typeof AppLumiRoute
+  '/_app/me': typeof AppMeRoute
+  '/_app/today': typeof AppTodayRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/bloom'
+    | '/onboarding'
+    | '/explore'
+    | '/garden'
+    | '/lumi'
+    | '/me'
+    | '/today'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/bloom'
+    | '/onboarding'
+    | '/explore'
+    | '/garden'
+    | '/lumi'
+    | '/me'
+    | '/today'
+  id:
+    | '__root__'
+    | '/'
+    | '/_app'
+    | '/bloom'
+    | '/onboarding'
+    | '/_app/explore'
+    | '/_app/garden'
+    | '/_app/lumi'
+    | '/_app/me'
+    | '/_app/today'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  BloomRoute: typeof BloomRoute
+  OnboardingRoute: typeof OnboardingRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bloom': {
+      id: '/bloom'
+      path: '/bloom'
+      fullPath: '/bloom'
+      preLoaderRoute: typeof BloomRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,12 +167,78 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/today': {
+      id: '/_app/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof AppTodayRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/me': {
+      id: '/_app/me'
+      path: '/me'
+      fullPath: '/me'
+      preLoaderRoute: typeof AppMeRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/lumi': {
+      id: '/_app/lumi'
+      path: '/lumi'
+      fullPath: '/lumi'
+      preLoaderRoute: typeof AppLumiRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/garden': {
+      id: '/_app/garden'
+      path: '/garden'
+      fullPath: '/garden'
+      preLoaderRoute: typeof AppGardenRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/explore': {
+      id: '/_app/explore'
+      path: '/explore'
+      fullPath: '/explore'
+      preLoaderRoute: typeof AppExploreRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
+interface AppRouteChildren {
+  AppExploreRoute: typeof AppExploreRoute
+  AppGardenRoute: typeof AppGardenRoute
+  AppLumiRoute: typeof AppLumiRoute
+  AppMeRoute: typeof AppMeRoute
+  AppTodayRoute: typeof AppTodayRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppExploreRoute: AppExploreRoute,
+  AppGardenRoute: AppGardenRoute,
+  AppLumiRoute: AppLumiRoute,
+  AppMeRoute: AppMeRoute,
+  AppTodayRoute: AppTodayRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  BloomRoute: BloomRoute,
+  OnboardingRoute: OnboardingRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

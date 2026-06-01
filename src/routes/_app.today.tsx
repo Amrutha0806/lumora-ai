@@ -1,0 +1,77 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useLumora } from "@/lib/lumora-store";
+import { Lumi, Sparkles } from "@/components/Lumi";
+import { TODAY_BLOOMS } from "@/lib/blooms";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute("/_app/today")({
+  component: Today,
+});
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 5) return "Good night";
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  if (h < 21) return "Good evening";
+  return "Good night";
+}
+
+function Today() {
+  const { prefs } = useLumora();
+  const navigate = useNavigate();
+  const done = prefs.completedToday;
+  const total = TODAY_BLOOMS.length;
+  const progress = Math.round((done / total) * 100);
+
+  return (
+    <div className="px-5 pt-6 max-w-md mx-auto">
+      {/* greeting */}
+      <div className="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <p className="text-sm text-muted-foreground">{greeting()} <Sparkles /></p>
+          <h1 className="text-2xl font-semibold leading-tight mt-1">Lumi found things<br />worth knowing today.</h1>
+        </div>
+        <Lumi size={64} mood="happy" />
+      </div>
+
+      {/* progress card */}
+      <div className="glass rounded-3xl p-4 mb-4">
+        <div className="flex items-center justify-between mb-2">
+          <div className="text-sm font-medium">Today's bloom</div>
+          <div className="text-xs text-muted-foreground">{done}/{total} discoveries</div>
+        </div>
+        <div className="h-2 rounded-full bg-foreground/8 overflow-hidden">
+          <div className="h-full grad-primary transition-all duration-700" style={{ width: `${progress}%` }} />
+        </div>
+        <div className="mt-3 text-lg tracking-widest">
+          {Array.from({ length: total }).map((_, i) => (
+            <span key={i}>{i < done ? "🌸" : "🤍"}</span>
+          ))}
+        </div>
+      </div>
+
+      <button
+        onClick={() => navigate({ to: "/bloom" })}
+        className="w-full grad-primary text-primary-foreground rounded-3xl py-4 font-semibold shadow-soft mb-6 active:scale-[0.98] transition"
+      >
+        Start Today's Bloom ✨
+      </button>
+
+      {/* category preview chips */}
+      <div className="mb-3 text-sm font-semibold text-muted-foreground">A peek at today</div>
+      <div className="space-y-2.5">
+        {TODAY_BLOOMS.slice(0, 5).map((b, i) => (
+          <Link key={b.id} to="/bloom" search={{ start: i }} className="glass rounded-2xl p-3.5 flex items-center gap-3 active:scale-[0.99] transition">
+            <div className={cn("h-11 w-11 rounded-2xl grid place-items-center text-xl grad-primary text-primary-foreground shrink-0")}>{b.emoji}</div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{b.category}</div>
+              <div className="text-sm font-medium truncate">{b.title}</div>
+            </div>
+            <span className="text-muted-foreground">→</span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
