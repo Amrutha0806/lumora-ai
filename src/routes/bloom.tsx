@@ -17,9 +17,9 @@ export const Route = createFileRoute("/bloom")({
 
 function BloomSession() {
   const navigate = useNavigate();
-  const { start } = useSearch({ from: "/bloom" });
+  const { start } = useSearch({ from: "/bloom" }) as { start?: number };
   const { prefs, update } = useLumora();
-  const [idx, setIdx] = useState(start ?? 0);
+  const [idx, setIdx] = useState<number>(start ?? 0);
   const [showLearn, setShowLearn] = useState(false);
 
   const blooms = TODAY_BLOOMS;
