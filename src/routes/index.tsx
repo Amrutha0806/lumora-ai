@@ -1,29 +1,30 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { useLumora } from "@/lib/lumora-store";
+import { Lumi } from "@/components/Lumi";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "Your App" },
-      { name: "description", content: "Replace this with a one-sentence description of your app." },
-      { property: "og:title", content: "Your App" },
-      { property: "og:description", content: "Replace this with a one-sentence description of your app." },
-    ],
-  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
+  const { prefs } = useLumora();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      navigate({ to: prefs.onboarded ? "/today" : "/onboarding" });
+    }, 700);
+    return () => clearTimeout(t);
+  }, [prefs.onboarded, navigate]);
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-dvh flex flex-col items-center justify-center gap-6">
+      <Lumi size={140} />
+      <div className="text-center">
+        <h1 className="text-3xl font-semibold">Lumora ✨</h1>
+        <p className="text-sm text-muted-foreground mt-1">a calm place where curiosity grows</p>
+      </div>
     </div>
   );
 }
