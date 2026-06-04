@@ -109,7 +109,7 @@ function BloomCard({ bloom, style, onLearnMore }: { bloom: Bloom; style: "classi
 
       {effectiveStyle === "fun" ? (
         <div className="rounded-2xl bg-gold/15 border border-gold/30 p-4 mb-4">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">Lumi's take 😂</div>
+          <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">✨ Lumi's Spark</div>
           <p className="text-[15px] leading-relaxed">{explanation}</p>
         </div>
       ) : (
@@ -117,7 +117,7 @@ function BloomCard({ bloom, style, onLearnMore }: { bloom: Bloom; style: "classi
       )}
 
       <div className="rounded-2xl border border-foreground/10 p-3 flex gap-2.5 items-start mb-5">
-        <Lumi size={36} />
+        <Lumi size={36} mood="calm" />
         <div>
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Why Lumi picked this</div>
           <div className="text-sm">{bloom.why}</div>
@@ -125,29 +125,32 @@ function BloomCard({ bloom, style, onLearnMore }: { bloom: Bloom; style: "classi
       </div>
 
       <button onClick={onLearnMore} className="w-full rounded-2xl py-3 font-semibold border border-primary/30 text-primary hover:bg-primary/5 transition">
-        Learn more ✨
+        Deep Bloom ✨
       </button>
     </div>
   );
 }
 
 const STAGES = [
-  "Understanding context…",
-  "Finding important details…",
-  "Simplifying explanation…",
+  "Understanding context",
+  "Finding important details",
+  "Connecting the bigger picture",
+  "Simplifying for you",
 ];
 
 function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: boolean; onBack: () => void }) {
   const [stage, setStage] = useState(0);
   const [typed, setTyped] = useState("");
+  const [instant, setInstant] = useState(false);
   const fullText = useMemo(() => buildDeepText(bloom, perspective), [bloom, perspective]);
 
   useEffect(() => {
+    if (instant) { setStage(STAGES.length); setTyped(fullText); return; }
     if (stage < STAGES.length) {
-      const t = setTimeout(() => setStage((s) => s + 1), 650);
+      const t = setTimeout(() => setStage((s) => s + 1), 550);
       return () => clearTimeout(t);
     }
-  }, [stage]);
+  }, [stage, instant, fullText]);
 
   useEffect(() => {
     if (stage < STAGES.length) return;
