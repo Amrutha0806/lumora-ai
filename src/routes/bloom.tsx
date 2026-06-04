@@ -153,6 +153,7 @@ function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: 
   }, [stage, instant, fullText]);
 
   useEffect(() => {
+    if (instant) return;
     if (stage < STAGES.length) return;
     let i = 0;
     const id = setInterval(() => {
@@ -161,39 +162,48 @@ function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: 
       if (i >= fullText.length) clearInterval(id);
     }, 18);
     return () => clearInterval(id);
-  }, [stage, fullText]);
+  }, [stage, fullText, instant]);
 
   if (stage < STAGES.length) {
     return (
-      <div className="glass rounded-3xl p-6 flex flex-col items-center text-center gap-4 mt-6">
-        <Lumi size={96} mood="thinking" />
+      <div className="glass rounded-3xl p-6 flex flex-col items-center text-center gap-4 mt-6 animate-fade-in">
+        <Lumi size={104} mood="thinking" />
         <div className="text-sm text-muted-foreground">Lumi is connecting ideas ✨</div>
-        <div className="space-y-2 w-full">
+        <div className="space-y-2 w-full text-left">
           {STAGES.map((s, i) => (
-            <div key={s} className={cn("text-sm transition-all", i < stage ? "text-foreground" : i === stage ? "text-primary" : "text-muted-foreground/50")}>
-              {i < stage ? "✓ " : i === stage ? "• " : "  "}{s}
+            <div key={s} className={cn("text-sm transition-all flex items-center gap-2", i < stage ? "text-foreground" : i === stage ? "text-primary" : "text-muted-foreground/50")}>
+              <span className="w-4 inline-block">{i < stage ? "✓" : i === stage ? "•" : ""}</span>
+              <span>{s}</span>
             </div>
           ))}
         </div>
+        <button onClick={() => setInstant(true)} className="text-xs text-muted-foreground underline-offset-4 hover:underline mt-1">
+          Show instantly
+        </button>
       </div>
     );
   }
 
   const done = typed.length >= fullText.length;
   return (
-    <div className="space-y-4">
-      <button onClick={onBack} className="text-sm text-muted-foreground">← Back to card</button>
+    <div className="space-y-4 animate-fade-in">
+      <button onClick={onBack} className="text-sm text-muted-foreground">← Back to bloom</button>
       <div className="glass rounded-3xl p-6">
         <div className="flex items-center gap-3 mb-4">
-          <Lumi size={44} />
-          <div>
-            <div className="text-xs text-muted-foreground">Deep explanation</div>
-            <h3 className="font-semibold">{bloom.title}</h3>
+          <Lumi size={48} mood={done ? "happy" : "thinking"} />
+          <div className="flex-1">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">Deep Bloom ✨</div>
+            <h3 className="font-semibold leading-tight">{bloom.title}</h3>
           </div>
+          {!done && !instant && (
+            <button onClick={() => { setTyped(fullText); }} className="text-[11px] text-muted-foreground underline-offset-4 hover:underline">
+              Show instantly
+            </button>
+          )}
         </div>
         <div className={cn("text-[15px] leading-relaxed whitespace-pre-line", !done && "tw-cursor")}>{typed}</div>
         {done && (
-          <div className="mt-4 pt-4 border-t border-foreground/10">
+          <div className="mt-5 pt-4 border-t border-foreground/10">
             <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Sources</div>
             <ul className="text-sm space-y-1">
               {bloom.deep.sources.map((s) => (
@@ -205,6 +215,19 @@ function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: 
       </div>
     </div>
   );
+}
+
+function buildDeepText(b: Bloom, perspective: boolean) {
+  const parts = [
+    `🌱 What happened\n${b.deep.what}`,
+    `🌎 Why it matters\n${b.deep.why}`,
+    `🧩 Bigger picture\n${b.deep.bigger}`,
+    `✨ Personalized insight\n${b.deep.impact}`,
+  ];
+  if (perspective) {
+    parts.push(`🔄 Different perspectives\nSupporters see this as overdue progress. Skeptics worry about pace and side-effects. A neutral read: the trend is real, the details still unfolding.`);
+  }
+  return parts.join("\n\n");
 }
 
 function buildDeepText(b: Bloom, perspective: boolean) {
