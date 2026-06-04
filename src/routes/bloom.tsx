@@ -134,98 +134,165 @@ function BloomCard({ bloom, style, onLearnMore }: { bloom: Bloom; style: "classi
 const STAGES = [
   "Understanding context",
   "Finding important details",
-  "Connecting the bigger picture",
+  "Connecting ideas",
   "Simplifying for you",
 ];
 
-function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: boolean; onBack: () => void }) {
-  const [stage, setStage] = useState(0);
-  const [typed, setTyped] = useState("");
-  const [instant, setInstant] = useState(false);
-  const fullText = useMemo(() => buildDeepText(bloom, perspective), [bloom, perspective]);
+interface Section { icon: string; title: string; body: string; }
 
+function buildSections(b: Bloom, perspective: boolean): Section[] {
+  const s: Section[] = [
+    { icon: "🌱", title: "What happened", body: b.deep.what },
+    { icon: "🌎", title: "Why it matters", body: b.deep.why },
+    { icon: "🧩", title: "Bigger picture", body: b.deep.bigger },
+    { icon: "✨", title: "Why this matters to you", body: b.deep.impact },
+  ];
+  if (perspective) {
+    s.push({ icon: "🔄", title: "Different perspectives", body: "Supporters see this as overdue progress. Skeptics worry about pace and side-effects. A neutral read: the trend is real, the details still unfolding." });
+  }
+  return s;
+}
+
+const TYPE_SPEED_MS = 16;     // per tick
+const TYPE_CHARS_PER_TICK = 2;
+const SECTION_PAUSE_MS = 550;
+
+function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: boolean; onBack: () => void }) {
+  const { prefs, update } = useLumora();
+  const sections = useMemo(() => buildSections(bloom, perspective), [bloom, perspective]);
+
+  // thinking stage
+  const [stage, setStage] = useState(0);
+  const thinking = stage < STAGES.length;
+
+  // typing stage — index of current section + chars typed in it
+  const [secIdx, setSecIdx] = useState(0);
+  const [chars, setChars] = useState(0);
+  const [skipped, setSkipped] = useState(false);
+
+  const allDone = skipped || secIdx >= sections.length;
+  const saved = prefs.savedBlooms.includes(bloom.id);
+
+  // animate thinking steps
   useEffect(() => {
-    if (instant) { setStage(STAGES.length); setTyped(fullText); return; }
+    if (skipped) { setStage(STAGES.length); return; }
     if (stage < STAGES.length) {
-      const t = setTimeout(() => setStage((s) => s + 1), 550);
+      const t = setTimeout(() => setStage((s) => s + 1), 600);
       return () => clearTimeout(t);
     }
-  }, [stage, instant, fullText]);
+  }, [stage, skipped]);
 
+  // typewriter for current section
   useEffect(() => {
-    if (instant) return;
-    if (stage < STAGES.length) return;
-    let i = 0;
-    const id = setInterval(() => {
-      i += 3;
-      setTyped(fullText.slice(0, i));
-      if (i >= fullText.length) clearInterval(id);
-    }, 18);
-    return () => clearInterval(id);
-  }, [stage, fullText, instant]);
+    if (thinking || skipped || secIdx >= sections.length) return;
+    const body = sections[secIdx].body;
+    if (chars >= body.length) {
+      // pause then advance
+      const t = setTimeout(() => {
+        setSecIdx((i) => i + 1);
+        setChars(0);
+      }, SECTION_PAUSE_MS);
+      return () => clearTimeout(t);
+    }
+    const id = setTimeout(() => setChars((c) => Math.min(body.length, c + TYPE_CHARS_PER_TICK)), TYPE_SPEED_MS);
+    return () => clearTimeout(id);
+  }, [thinking, skipped, secIdx, chars, sections]);
 
-  if (stage < STAGES.length) {
+  const handleSave = () => {
+    if (!saved) update({ savedBlooms: [...prefs.savedBlooms, bloom.id] });
+  };
+
+  if (thinking) {
     return (
       <div className="glass rounded-3xl p-6 flex flex-col items-center text-center gap-4 mt-6 animate-fade-in">
-        <Lumi size={104} mood="thinking" />
+        <Lumi size={108} mood="thinking" />
         <div className="text-sm text-muted-foreground">Lumi is connecting ideas ✨</div>
         <div className="space-y-2 w-full text-left">
           {STAGES.map((s, i) => (
-            <div key={s} className={cn("text-sm transition-all flex items-center gap-2", i < stage ? "text-foreground" : i === stage ? "text-primary" : "text-muted-foreground/50")}>
+            <div key={s} className={cn(
+              "text-sm transition-all flex items-center gap-2",
+              i < stage ? "text-foreground" : i === stage ? "text-primary" : "text-muted-foreground/50"
+            )}>
               <span className="w-4 inline-block">{i < stage ? "✓" : i === stage ? "•" : ""}</span>
-              <span>{s}</span>
+              <span>{s}{i === stage ? "…" : ""}</span>
             </div>
           ))}
         </div>
-        <button onClick={() => setInstant(true)} className="text-xs text-muted-foreground underline-offset-4 hover:underline mt-1">
+        <button onClick={() => setSkipped(true)} className="text-xs text-muted-foreground underline-offset-4 hover:underline mt-1">
           Show instantly
         </button>
       </div>
     );
   }
 
-  const done = typed.length >= fullText.length;
   return (
     <div className="space-y-4 animate-fade-in">
       <button onClick={onBack} className="text-sm text-muted-foreground">← Back to bloom</button>
-      <div className="glass rounded-3xl p-6">
-        <div className="flex items-center gap-3 mb-4">
-          <Lumi size={48} mood={done ? "happy" : "thinking"} />
-          <div className="flex-1">
-            <div className="text-xs uppercase tracking-wider text-muted-foreground">Deep Bloom ✨</div>
-            <h3 className="font-semibold leading-tight">{bloom.title}</h3>
+
+      {/* Lumi header — stays visible while writing */}
+      <div className="glass rounded-3xl p-5 flex items-center gap-3 sticky top-2 z-10">
+        <Lumi size={56} mood={allDone ? "happy" : "thinking"} />
+        <div className="flex-1 min-w-0">
+          <div className="text-xs uppercase tracking-wider text-muted-foreground">Lumi ✨</div>
+          <div className="text-sm font-medium truncate">
+            {allDone ? "Here's what I discovered for you." : "Here's what I discovered for you…"}
           </div>
-          {!done && !instant && (
-            <button onClick={() => { setTyped(fullText); }} className="text-[11px] text-muted-foreground underline-offset-4 hover:underline">
-              Show instantly
-            </button>
-          )}
         </div>
-        <div className={cn("text-[15px] leading-relaxed whitespace-pre-line", !done && "tw-cursor")}>{typed}</div>
-        {done && (
-          <div className="mt-5 pt-4 border-t border-foreground/10">
+        {!allDone && (
+          <button
+            onClick={() => setSkipped(true)}
+            className="text-[11px] text-muted-foreground underline-offset-4 hover:underline shrink-0"
+          >
+            Show instantly
+          </button>
+        )}
+      </div>
+
+      {/* Sections */}
+      <div className="glass rounded-3xl p-6 space-y-5">
+        {sections.map((s, i) => {
+          const isCurrent = !skipped && i === secIdx;
+          const isPast = skipped || i < secIdx;
+          if (!isCurrent && !isPast) return null;
+          const body = isPast ? s.body : s.body.slice(0, chars);
+          const typingHere = isCurrent && chars < s.body.length;
+          return (
+            <div key={s.title} className="animate-fade-in">
+              <div className="flex items-center gap-2 mb-1.5">
+                <span className="text-lg">{s.icon}</span>
+                <h4 className="text-sm font-semibold tracking-tight">{s.title}</h4>
+              </div>
+              <p className={cn("text-[15px] leading-relaxed whitespace-pre-line", typingHere && "tw-cursor")}>
+                {body}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      {allDone && (
+        <div className="space-y-3 animate-fade-in">
+          <div className="glass rounded-3xl p-5">
             <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Sources</div>
             <ul className="text-sm space-y-1">
-              {bloom.deep.sources.map((s) => (
-                <li key={s} className="flex gap-2"><span className="text-primary">·</span>{s}</li>
+              {bloom.deep.sources.map((src) => (
+                <li key={src} className="flex gap-2"><span className="text-primary">·</span>{src}</li>
               ))}
             </ul>
           </div>
-        )}
-      </div>
+          <button
+            onClick={handleSave}
+            disabled={saved}
+            className={cn(
+              "w-full rounded-2xl py-3.5 font-semibold transition active:scale-[0.98]",
+              saved ? "glass text-muted-foreground" : "grad-primary text-primary-foreground shadow-soft"
+            )}
+          >
+            {saved ? "Saved to Garden 🌱" : "Save to Garden 🌱"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
 
-function buildDeepText(b: Bloom, perspective: boolean) {
-  const parts = [
-    `🌱 What happened\n${b.deep.what}`,
-    `🌎 Why it matters\n${b.deep.why}`,
-    `🧩 Bigger picture\n${b.deep.bigger}`,
-    `✨ Personalized insight\n${b.deep.impact}`,
-  ];
-  if (perspective) {
-    parts.push(`🔄 Different perspectives\nSupporters see this as overdue progress. Skeptics worry about pace and side-effects. A neutral read: the trend is real, the details still unfolding.`);
-  }
-  return parts.join("\n\n");
-}
