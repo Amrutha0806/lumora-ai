@@ -229,16 +229,3 @@ function buildDeepText(b: Bloom, perspective: boolean) {
   }
   return parts.join("\n\n");
 }
-
-function buildDeepText(b: Bloom, perspective: boolean) {
-  const parts = [
-    `🌱 What happened\n${b.deep.what}`,
-    `💡 Why it matters\n${b.deep.why}`,
-    `🌍 The bigger picture\n${b.deep.bigger}`,
-    `🎯 Impact\n${b.deep.impact}`,
-  ];
-  if (perspective) {
-    parts.push(`🔄 Different perspectives\nSupporters see this as overdue progress. Skeptics worry about pace and side-effects. A neutral read: the trend is real, the details still unfolding.`);
-  }
-  return parts.join("\n\n");
-}
