@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useLumora } from "@/lib/lumora-store";
 import { Lumi, Sparkles } from "@/components/Lumi";
 import { TODAY_BLOOMS } from "@/lib/blooms";
@@ -8,7 +9,7 @@ export const Route = createFileRoute("/_app/today")({
   component: Today,
 });
 
-function greeting() {
+function computeGreeting() {
   const h = new Date().getHours();
   if (h < 5) return "Good night";
   if (h < 12) return "Good morning";
@@ -24,6 +25,10 @@ function Today() {
   const total = TODAY_BLOOMS.length;
   const progress = Math.round((done / total) * 100);
   const readMins = Math.max(3, total * 1); // rough estimate
+  // Avoid SSR/CSR mismatch — compute greeting after mount
+  const [greet, setGreet] = useState("Hello");
+  useEffect(() => setGreet(computeGreeting()), []);
+
 
   return (
     <div className="px-5 pt-6 pb-8 max-w-md mx-auto">
