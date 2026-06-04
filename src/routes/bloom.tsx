@@ -109,7 +109,7 @@ function BloomCard({ bloom, style, onLearnMore }: { bloom: Bloom; style: "classi
 
       {effectiveStyle === "fun" ? (
         <div className="rounded-2xl bg-gold/15 border border-gold/30 p-4 mb-4">
-          <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">Lumi's take 😂</div>
+          <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">✨ Lumi's Spark</div>
           <p className="text-[15px] leading-relaxed">{explanation}</p>
         </div>
       ) : (
@@ -117,7 +117,7 @@ function BloomCard({ bloom, style, onLearnMore }: { bloom: Bloom; style: "classi
       )}
 
       <div className="rounded-2xl border border-foreground/10 p-3 flex gap-2.5 items-start mb-5">
-        <Lumi size={36} />
+        <Lumi size={36} mood="calm" />
         <div>
           <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Why Lumi picked this</div>
           <div className="text-sm">{bloom.why}</div>
@@ -125,31 +125,35 @@ function BloomCard({ bloom, style, onLearnMore }: { bloom: Bloom; style: "classi
       </div>
 
       <button onClick={onLearnMore} className="w-full rounded-2xl py-3 font-semibold border border-primary/30 text-primary hover:bg-primary/5 transition">
-        Learn more ✨
+        Deep Bloom ✨
       </button>
     </div>
   );
 }
 
 const STAGES = [
-  "Understanding context…",
-  "Finding important details…",
-  "Simplifying explanation…",
+  "Understanding context",
+  "Finding important details",
+  "Connecting the bigger picture",
+  "Simplifying for you",
 ];
 
 function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: boolean; onBack: () => void }) {
   const [stage, setStage] = useState(0);
   const [typed, setTyped] = useState("");
+  const [instant, setInstant] = useState(false);
   const fullText = useMemo(() => buildDeepText(bloom, perspective), [bloom, perspective]);
 
   useEffect(() => {
+    if (instant) { setStage(STAGES.length); setTyped(fullText); return; }
     if (stage < STAGES.length) {
-      const t = setTimeout(() => setStage((s) => s + 1), 650);
+      const t = setTimeout(() => setStage((s) => s + 1), 550);
       return () => clearTimeout(t);
     }
-  }, [stage]);
+  }, [stage, instant, fullText]);
 
   useEffect(() => {
+    if (instant) return;
     if (stage < STAGES.length) return;
     let i = 0;
     const id = setInterval(() => {
@@ -158,39 +162,48 @@ function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: 
       if (i >= fullText.length) clearInterval(id);
     }, 18);
     return () => clearInterval(id);
-  }, [stage, fullText]);
+  }, [stage, fullText, instant]);
 
   if (stage < STAGES.length) {
     return (
-      <div className="glass rounded-3xl p-6 flex flex-col items-center text-center gap-4 mt-6">
-        <Lumi size={96} mood="thinking" />
+      <div className="glass rounded-3xl p-6 flex flex-col items-center text-center gap-4 mt-6 animate-fade-in">
+        <Lumi size={104} mood="thinking" />
         <div className="text-sm text-muted-foreground">Lumi is connecting ideas ✨</div>
-        <div className="space-y-2 w-full">
+        <div className="space-y-2 w-full text-left">
           {STAGES.map((s, i) => (
-            <div key={s} className={cn("text-sm transition-all", i < stage ? "text-foreground" : i === stage ? "text-primary" : "text-muted-foreground/50")}>
-              {i < stage ? "✓ " : i === stage ? "• " : "  "}{s}
+            <div key={s} className={cn("text-sm transition-all flex items-center gap-2", i < stage ? "text-foreground" : i === stage ? "text-primary" : "text-muted-foreground/50")}>
+              <span className="w-4 inline-block">{i < stage ? "✓" : i === stage ? "•" : ""}</span>
+              <span>{s}</span>
             </div>
           ))}
         </div>
+        <button onClick={() => setInstant(true)} className="text-xs text-muted-foreground underline-offset-4 hover:underline mt-1">
+          Show instantly
+        </button>
       </div>
     );
   }
 
   const done = typed.length >= fullText.length;
   return (
-    <div className="space-y-4">
-      <button onClick={onBack} className="text-sm text-muted-foreground">← Back to card</button>
+    <div className="space-y-4 animate-fade-in">
+      <button onClick={onBack} className="text-sm text-muted-foreground">← Back to bloom</button>
       <div className="glass rounded-3xl p-6">
         <div className="flex items-center gap-3 mb-4">
-          <Lumi size={44} />
-          <div>
-            <div className="text-xs text-muted-foreground">Deep explanation</div>
-            <h3 className="font-semibold">{bloom.title}</h3>
+          <Lumi size={48} mood={done ? "happy" : "thinking"} />
+          <div className="flex-1">
+            <div className="text-xs uppercase tracking-wider text-muted-foreground">Deep Bloom ✨</div>
+            <h3 className="font-semibold leading-tight">{bloom.title}</h3>
           </div>
+          {!done && !instant && (
+            <button onClick={() => { setTyped(fullText); }} className="text-[11px] text-muted-foreground underline-offset-4 hover:underline">
+              Show instantly
+            </button>
+          )}
         </div>
         <div className={cn("text-[15px] leading-relaxed whitespace-pre-line", !done && "tw-cursor")}>{typed}</div>
         {done && (
-          <div className="mt-4 pt-4 border-t border-foreground/10">
+          <div className="mt-5 pt-4 border-t border-foreground/10">
             <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Sources</div>
             <ul className="text-sm space-y-1">
               {bloom.deep.sources.map((s) => (
@@ -207,9 +220,9 @@ function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: 
 function buildDeepText(b: Bloom, perspective: boolean) {
   const parts = [
     `🌱 What happened\n${b.deep.what}`,
-    `💡 Why it matters\n${b.deep.why}`,
-    `🌍 The bigger picture\n${b.deep.bigger}`,
-    `🎯 Impact\n${b.deep.impact}`,
+    `🌎 Why it matters\n${b.deep.why}`,
+    `🧩 Bigger picture\n${b.deep.bigger}`,
+    `✨ Personalized insight\n${b.deep.impact}`,
   ];
   if (perspective) {
     parts.push(`🔄 Different perspectives\nSupporters see this as overdue progress. Skeptics worry about pace and side-effects. A neutral read: the trend is real, the details still unfolding.`);
