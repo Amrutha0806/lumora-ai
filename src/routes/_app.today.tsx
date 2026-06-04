@@ -35,7 +35,7 @@ function Today() {
       {/* greeting */}
       <div className="flex items-start justify-between gap-3 mb-5">
         <div className="flex-1">
-          <p className="text-sm text-muted-foreground">{greeting()} <Sparkles /></p>
+          <p className="text-sm text-muted-foreground">{greet} <Sparkles /></p>
           <h1 className="text-[26px] font-semibold leading-snug mt-1">
             I found a few things<br />worth knowing today.
           </h1>
