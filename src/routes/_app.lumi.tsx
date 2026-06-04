@@ -29,7 +29,7 @@ function fakeReply(text: string, style: string): string {
 function LumiTab() {
   const { prefs } = useLumora();
   const [msgs, setMsgs] = useState<Msg[]>([
-    { id: "0", role: "lumi", text: `Hi again ✨ I'm here whenever you want to talk through anything you've read — or anything you're just wondering about.` },
+    { id: "0", role: "lumi", text: `Hi, I'm Lumi ✨\n\nI gather little pieces of knowledge from around the world and help you understand what truly matters.\n\nAsk me anything — a headline, an idea, a curiosity. I'll make it feel small and clear. 🌙` },
   ]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
@@ -56,7 +56,7 @@ function LumiTab() {
         <Lumi size={56} mood={typing ? "thinking" : "happy"} />
         <div>
           <h1 className="text-xl font-semibold">Lumi</h1>
-          <p className="text-xs text-muted-foreground">your knowledge companion</p>
+          <p className="text-xs text-muted-foreground">a tiny wisdom spirit ✨</p>
         </div>
       </div>
 
