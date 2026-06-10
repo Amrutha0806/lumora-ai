@@ -383,9 +383,10 @@ function StepLocation({ value, onPick, label, setLabel }: { value: LocationMode;
           const active = value === l.id;
           return (
             <button key={l.id} onClick={() => onPick(l.id)}
-              className={cn("glass rounded-2xl p-4 text-left flex items-center gap-3", active && "ring-2 ring-primary")}>
+              className={cn("glass rounded-2xl p-4 text-left flex items-center gap-3 transition-all", active && "ring-2 ring-primary bg-primary/10 shadow-glow")}>
               <span className="text-2xl">{l.emoji}</span>
-              <span className="font-medium">{l.label}</span>
+              <span className="font-medium flex-1">{l.label}</span>
+              {active && <span className="text-primary text-xl">✓</span>}
             </button>
           );
         })}
