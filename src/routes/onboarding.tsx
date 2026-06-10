@@ -412,9 +412,10 @@ function StepNotify({ value, onPick, customTime, setCustomTime }: { value: Notif
           const active = value === n.id;
           return (
             <button key={n.id} onClick={() => onPick(n.id)}
-              className={cn("glass rounded-2xl p-4 text-left", active && "ring-2 ring-primary")}>
+              className={cn("glass rounded-2xl p-4 text-left transition-all relative", active && "ring-2 ring-primary bg-primary/10 shadow-glow")}>
               <div className="font-semibold">{n.label}</div>
               <div className="text-xs text-muted-foreground">{n.hint}</div>
+              {active && <span className="absolute top-2 right-3 text-primary">✓</span>}
             </button>
           );
         })}
