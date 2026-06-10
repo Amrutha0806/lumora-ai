@@ -237,11 +237,12 @@ function StepPurpose({ value, onPick }: { value: Purpose | null; onPick: (p: Pur
               onClick={() => onPick(p.id)}
               className={cn(
                 "glass rounded-2xl px-4 py-3.5 flex items-center gap-3 text-left transition-all",
-                active && "ring-2 ring-primary scale-[1.01]",
+                active && "ring-2 ring-primary scale-[1.01] bg-primary/10 shadow-glow",
               )}
             >
               <span className="text-2xl">{p.emoji}</span>
-              <span className="font-medium">{p.label}</span>
+              <span className="font-medium flex-1">{p.label}</span>
+              {active && <span className="text-primary text-xl">✓</span>}
             </button>
           );
         })}
