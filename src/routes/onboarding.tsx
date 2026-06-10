@@ -299,13 +299,14 @@ function StepStyle({ value, onPick }: { value: LearningStyle; onPick: (s: Learni
           const active = value === s.id;
           return (
             <button key={s.id} onClick={() => onPick(s.id)}
-              className={cn("glass rounded-2xl p-4 text-left transition-all", active && "ring-2 ring-primary scale-[1.01]")}>
+              className={cn("glass rounded-2xl p-4 text-left transition-all", active && "ring-2 ring-primary scale-[1.01] bg-primary/10 shadow-glow")}>
               <div className="flex items-center gap-3">
                 <span className="text-2xl">{s.emoji}</span>
-                <div>
+                <div className="flex-1">
                   <div className="font-semibold">{s.name} Mode</div>
                   <div className="text-xs text-muted-foreground">{s.desc}</div>
                 </div>
+                {active && <span className="text-primary text-xl">✓</span>}
               </div>
             </button>
           );
