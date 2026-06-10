@@ -212,6 +212,11 @@
   .animate-sparkle { animation: sparkle 2.5s ease-in-out infinite; }
   .animate-float { animation: float 4s ease-in-out infinite; }
   .animate-breathe { animation: breathe 3.2s ease-in-out infinite; }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.25; transform: scale(0.6); }
+    50%      { opacity: 1;    transform: scale(1.15); }
+  }
+  .animate-twinkle { animation: twinkle 2.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
 }
 
 /* Typewriter cursor */
