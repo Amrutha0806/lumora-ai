@@ -237,11 +237,12 @@ function StepPurpose({ value, onPick }: { value: Purpose | null; onPick: (p: Pur
               onClick={() => onPick(p.id)}
               className={cn(
                 "glass rounded-2xl px-4 py-3.5 flex items-center gap-3 text-left transition-all",
-                active && "ring-2 ring-primary scale-[1.01]",
+                active && "ring-2 ring-primary scale-[1.01] bg-primary/10 shadow-glow",
               )}
             >
               <span className="text-2xl">{p.emoji}</span>
-              <span className="font-medium">{p.label}</span>
+              <span className="font-medium flex-1">{p.label}</span>
+              {active && <span className="text-primary text-xl">✓</span>}
             </button>
           );
         })}
@@ -298,13 +299,14 @@ function StepStyle({ value, onPick }: { value: LearningStyle; onPick: (s: Learni
           const active = value === s.id;
           return (
             <button key={s.id} onClick={() => onPick(s.id)}
-              className={cn("glass rounded-2xl p-4 text-left transition-all", active && "ring-2 ring-primary scale-[1.01]")}>
+              className={cn("glass rounded-2xl p-4 text-left transition-all", active && "ring-2 ring-primary scale-[1.01] bg-primary/10 shadow-glow")}>
               <div className="flex items-center gap-3">
                 <span className="text-2xl">{s.emoji}</span>
-                <div>
+                <div className="flex-1">
                   <div className="font-semibold">{s.name} Mode</div>
                   <div className="text-xs text-muted-foreground">{s.desc}</div>
                 </div>
+                {active && <span className="text-primary text-xl">✓</span>}
               </div>
             </button>
           );
@@ -381,9 +383,10 @@ function StepLocation({ value, onPick, label, setLabel }: { value: LocationMode;
           const active = value === l.id;
           return (
             <button key={l.id} onClick={() => onPick(l.id)}
-              className={cn("glass rounded-2xl p-4 text-left flex items-center gap-3", active && "ring-2 ring-primary")}>
+              className={cn("glass rounded-2xl p-4 text-left flex items-center gap-3 transition-all", active && "ring-2 ring-primary bg-primary/10 shadow-glow")}>
               <span className="text-2xl">{l.emoji}</span>
-              <span className="font-medium">{l.label}</span>
+              <span className="font-medium flex-1">{l.label}</span>
+              {active && <span className="text-primary text-xl">✓</span>}
             </button>
           );
         })}
@@ -409,9 +412,10 @@ function StepNotify({ value, onPick, customTime, setCustomTime }: { value: Notif
           const active = value === n.id;
           return (
             <button key={n.id} onClick={() => onPick(n.id)}
-              className={cn("glass rounded-2xl p-4 text-left", active && "ring-2 ring-primary")}>
+              className={cn("glass rounded-2xl p-4 text-left transition-all relative", active && "ring-2 ring-primary bg-primary/10 shadow-glow")}>
               <div className="font-semibold">{n.label}</div>
               <div className="text-xs text-muted-foreground">{n.hint}</div>
+              {active && <span className="absolute top-2 right-3 text-primary">✓</span>}
             </button>
           );
         })}

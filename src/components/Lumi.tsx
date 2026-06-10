@@ -78,7 +78,48 @@ export function Lumi({ size = 96, className, mood = "idle" }: LumiProps) {
         }}
       />
 
-      {/* mood sparkles */}
+      {/* always-on twinkling stars overlay (positioned around Lumi's aura,
+          layered above the baked-in image stars to make them feel alive) */}
+      <svg
+        viewBox="0 0 120 120"
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        fill="#ffd97a"
+        aria-hidden
+      >
+        {[
+          { cx: 14, cy: 28, r: 1.1, d: "0s" },
+          { cx: 102, cy: 22, r: 1.4, d: "0.6s" },
+          { cx: 110, cy: 60, r: 1, d: "1.1s" },
+          { cx: 96, cy: 96, r: 1.2, d: "0.3s" },
+          { cx: 26, cy: 104, r: 1, d: "0.9s" },
+          { cx: 8, cy: 70, r: 1.3, d: "1.4s" },
+          { cx: 60, cy: 8, r: 1, d: "0.5s" },
+          { cx: 60, cy: 112, r: 0.9, d: "1.7s" },
+        ].map((s, i) => (
+          <circle
+            key={`d-${i}`}
+            cx={s.cx}
+            cy={s.cy}
+            r={s.r}
+            className="animate-twinkle"
+            style={{ animationDelay: s.d, transformOrigin: `${s.cx}px ${s.cy}px` }}
+          />
+        ))}
+        {[
+          { x: 18, y: 50, d: "0.2s" },
+          { x: 100, y: 78, d: "1.0s" },
+          { x: 40, y: 18, d: "1.5s" },
+        ].map((s, i) => (
+          <path
+            key={`s-${i}`}
+            d={`M${s.x} ${s.y} l1.2 2.4 l2.4 1.2 l-2.4 1.2 l-1.2 2.4 l-1.2 -2.4 l-2.4 -1.2 l2.4 -1.2 z`}
+            className="animate-twinkle"
+            style={{ animationDelay: s.d, transformOrigin: `${s.x + 0.5}px ${s.y + 3}px` }}
+          />
+        ))}
+      </svg>
+
+      {/* mood sparkles (extra burst when thinking/happy) */}
       {(mood === "thinking" || mood === "happy") && (
         <svg
           viewBox="0 0 120 120"
