@@ -1,5 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { getTodayNews } from "@/services/newsService";
+import { createBloomFromNews } from "@/services/aiService";
 import { useLumora } from "@/lib/lumora-store";
 import { Lumi, Sparkles } from "@/components/Lumi";
 import { TODAY_BLOOMS } from "@/lib/blooms";
@@ -22,13 +24,41 @@ function Today() {
   const { prefs } = useLumora();
   const navigate = useNavigate();
   const done = prefs.completedToday;
-  const total = TODAY_BLOOMS.length;
+  const [blooms, setBlooms] = useState(TODAY_BLOOMS);
+  const total = blooms.length;
   const progress = Math.round((done / total) * 100);
   const readMins = Math.max(3, total * 1); // rough estimate
   // Avoid SSR/CSR mismatch — compute greeting after mount
   const [greet, setGreet] = useState("Hello");
   useEffect(() => setGreet(computeGreeting()), []);
 
+
+
+useEffect(() => {
+
+  async function loadNews() {
+
+    try {
+
+      const news = await getTodayNews();
+
+      const generatedBlooms =
+        news.map(createBloomFromNews);
+
+      setBlooms(generatedBlooms);
+
+    } catch (error) {
+
+      console.log("Using default blooms", error);
+
+    }
+
+  }
+
+
+  loadNews();
+
+}, []);
 
   return (
     <div className="px-5 pt-6 pb-8 max-w-md mx-auto">
@@ -72,7 +102,7 @@ function Today() {
       {/* category preview chips */}
       <div className="mb-3 text-sm font-semibold text-muted-foreground">A peek at today</div>
       <div className="space-y-2.5">
-        {TODAY_BLOOMS.slice(0, 5).map((b, i) => (
+        {blooms.map((b, i) => (
           <Link key={b.id} to="/bloom" search={{ start: i }} className="glass rounded-2xl p-3.5 flex items-center gap-3 active:scale-[0.99] transition">
             <div className={cn("h-11 w-11 rounded-2xl grid place-items-center text-xl grad-primary text-primary-foreground shrink-0")}>{b.emoji}</div>
             <div className="min-w-0 flex-1">

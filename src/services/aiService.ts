@@ -1,6 +1,27 @@
 import type { NewsArticle } from "../types/news";
 import type { Bloom } from "../lib/blooms";
 
+function formatCategory(category: string) {
+  switch (category) {
+    case "ai":
+      return "AI";
+
+    case "technology":
+      return "Technology";
+
+    case "science":
+      return "Science";
+
+    case "business":
+      return "Business";
+
+    case "career":
+      return "Career";
+
+    default:
+      return "World";
+  }
+}
 
 export function createBloomFromNews(
   article: NewsArticle
@@ -9,10 +30,7 @@ export function createBloomFromNews(
   return {
     id: article.id,
 
-    category:
-      article.category === "ai"
-        ? "AI"
-        : "World",
+    category: formatCategory(article.category),
 
     title: article.title,
 
@@ -23,7 +41,18 @@ export function createBloomFromNews(
 
     sensitive: false,
 
-    emoji: "✨",
+    emoji:
+  article.category === "ai"
+    ? "🧠"
+    : article.category === "technology"
+    ? "💻"
+    : article.category === "science"
+    ? "🔬"
+    : article.category === "business"
+    ? "📈"
+    : article.category === "career"
+    ? "🌱"
+    : "🌎",
 
     explanations: {
       classic:

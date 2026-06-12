@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useLumora } from "@/lib/lumora-store";
 import { TODAY_BLOOMS } from "@/lib/blooms";
 import { Lumi } from "@/components/Lumi";
@@ -58,22 +58,36 @@ function Garden() {
         </div>
       </div>
 
-      {/* saved */}
-      <div className="text-sm font-semibold mb-2">Saved blooms</div>
+            {/* saved */}
+      <div className="text-sm font-semibold mb-2">
+        Saved blooms
+      </div>
+
       {saved.length === 0 ? (
-        <div className="glass rounded-3xl p-6 text-center text-sm text-muted-foreground">
-          Tap ☆ on any bloom to plant it here.
+        <div className="glass rounded-3xl p-6 text-center text-muted-foreground">
+          Tap ✨ on any bloom to plant it here.
         </div>
       ) : (
         <div className="space-y-2.5">
-          {saved.map((b) => (
-            <div key={b.id} className="glass rounded-2xl p-4 flex items-center gap-3">
+          {saved.map((b, index) => (
+            <Link
+              key={b.id}
+              to="/bloom"
+              search={{ start: index }}
+              className="glass rounded-2xl p-4 flex items-center gap-3"
+            >
               <div className="text-2xl">{b.emoji}</div>
+
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{b.category}</div>
-                <div className="text-sm font-medium truncate">{b.title}</div>
+                <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                  {b.category}
+                </div>
+
+                <div className="text-sm font-medium truncate">
+                  {b.title}
+                </div>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}
