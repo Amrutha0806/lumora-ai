@@ -21,6 +21,14 @@ export interface Prefs {
   notifyTime: NotifyTime;
   customTime?: string;
   savedBlooms: string[];
+  interests: {
+  ai: number;
+  science: number;
+  business: number;
+  world: number;
+  technology: number;
+  career: number;
+};
   completedToday: number;
   streak: number;
   lastBloomDate?: string;
@@ -37,6 +45,14 @@ const DEFAULT_PREFS: Prefs = {
   location: "global",
   notifyTime: "morning",
   savedBlooms: [],
+  interests: {
+  ai: 0,
+  science: 0,
+  business: 0,
+  world: 0,
+  technology: 0,
+  career: 0,
+},
   completedToday: 0,
   streak: 0,
 };
@@ -73,7 +89,15 @@ export function LumoraProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(() => ({
     prefs,
-    update: (patch) => setPrefs((p) => ({ ...p, ...patch })),
+    update: (patch) =>
+  setPrefs((p) => ({
+    ...p,
+    ...patch,
+    interests: {
+      ...p.interests,
+      ...patch.interests,
+    },
+  })),
     reset: () => setPrefs(DEFAULT_PREFS),
   }), [prefs]);
 

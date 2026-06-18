@@ -21,43 +21,82 @@ function BloomSession() {
   const { prefs, update } = useLumora();
   const [idx, setIdx] = useState<number>(start ?? 0);
   const [showLearn, setShowLearn] = useState(false);
-
   const blooms = TODAY_BLOOMS;
-  const bloom = blooms[idx];
-  const isLast = idx >= blooms.length - 1;
+const bloom = blooms[idx];
+const isLast = idx >= blooms.length - 1;
+const save = () => {
+  const alreadySaved = prefs.savedBlooms.includes(bloom.id);
+  const category = bloom.category.toLowerCase();
 
-  useEffect(() => {
-    update({ completedToday: Math.max(prefs.completedToday, idx) });
-     
-  }, [idx]);
+  update({
+    savedBlooms: alreadySaved
+      ? prefs.savedBlooms.filter((id) => id !== bloom.id)
+      : [...prefs.savedBlooms, bloom.id],
 
-  const next = () => {
-    if (isLast) {
-      update({ completedToday: blooms.length, streak: prefs.streak + 1, lastBloomDate: new Date().toISOString() });
-      navigate({ to: "/today" });
-    } else {
-      setShowLearn(false);
-      setIdx((i) => i + 1);
-    }
-  };
+    interests: {
+      ...prefs.interests,
+      [category]: alreadySaved
+        ? Math.max(
+            0,
+            (
+              prefs.interests[
+                category as keyof typeof prefs.interests
+              ] || 0
+            ) - 10
+          )
+        : (
+            prefs.interests[
+              category as keyof typeof prefs.interests
+            ] || 0
+          ) + 10,
+    },
+  });
+};
+useEffect(() => {
+  const category = bloom.category.toLowerCase();
+
+  update({
+    interests: {
+      ...prefs.interests,
+      [category]:
+        (
+          prefs.interests[
+            category as keyof typeof prefs.interests
+          ] || 0
+        ) + 1,
+    },
+  });
+}, [bloom.id]);
+
+const next = () => {
+  if (isLast) {
+    navigate({ to: "/today" });
+  } else {
+    setShowLearn(false);
+    setIdx((i) => i + 1);
+  }
+};
   const prev = () => { setShowLearn(false); setIdx((i) => Math.max(0, i - 1)); };
-
-  const save = () => {
-    if (!prefs.savedBlooms.includes(bloom.id)) {
-      update({ savedBlooms: [...prefs.savedBlooms, bloom.id] });
-    }
-  };
-
+  
   return (
     <div className="min-h-dvh flex flex-col safe-top">
       {/* top bar */}
       <div className="px-5 pt-4 flex items-center justify-between">
         <button onClick={() => navigate({ to: "/today" })} className="text-sm text-muted-foreground">✕ Close</button>
         <div className="text-sm font-medium">{idx + 1} / {blooms.length}</div>
-        <button onClick={save} className="text-sm text-primary font-medium">
-          {prefs.savedBlooms.includes(bloom.id) ? "★ Saved" : "☆ Save"}
-        </button>
-      </div>
+        <div className="text-sm font-medium">
+  {idx + 1} / {blooms.length}
+</div>
+
+<button
+   onClick={save}
+  className="text-sm text-primary font-medium"
+  >
+  {prefs.savedBlooms.includes(bloom.id) ? "★ Saved" : "☆ Save"}
+</button>
+
+</div>
+      
 
       {/* progress dots */}
       <div className="px-5 mt-3 flex gap-1.5">
@@ -169,9 +208,27 @@ function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: 
   const [secIdx, setSecIdx] = useState(0);
   const [chars, setChars] = useState(0);
   const [skipped, setSkipped] = useState(false);
-
-  const allDone = skipped || secIdx >= sections.length;
   const saved = prefs.savedBlooms.includes(bloom.id);
+
+const allDone = skipped || secIdx >= sections.length;
+useEffect(() => {
+  if (!allDone) return;
+
+  const category = bloom.category.toLowerCase();
+
+  update({
+    interests: {
+      ...prefs.interests,
+      [category]:
+        (
+          prefs.interests[
+            category as keyof typeof prefs.interests
+          ] || 0
+        ) + 3,
+    },
+  });
+}, [allDone]);
+
 
   // animate thinking steps
   useEffect(() => {
@@ -199,8 +256,33 @@ function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: 
   }, [thinking, skipped, secIdx, chars, sections]);
 
   const handleSave = () => {
-    if (!saved) update({ savedBlooms: [...prefs.savedBlooms, bloom.id] });
-  };
+  const alreadySaved = prefs.savedBlooms.includes(bloom.id);
+  const category = bloom.category.toLowerCase();
+
+  update({
+    savedBlooms: alreadySaved
+      ? prefs.savedBlooms.filter((id) => id !== bloom.id)
+      : [...prefs.savedBlooms, bloom.id],
+
+    interests: {
+      ...prefs.interests,
+      [category]: alreadySaved
+        ? Math.max(
+            0,
+            (
+              prefs.interests[
+                category as keyof typeof prefs.interests
+              ] || 0
+            ) - 10
+          )
+        : (
+            prefs.interests[
+              category as keyof typeof prefs.interests
+            ] || 0
+          ) + 10,
+    },
+  });
+};
 
   if (thinking) {
     return (
@@ -282,7 +364,6 @@ function LearnMore({ bloom, perspective, onBack }: { bloom: Bloom; perspective: 
           </div>
           <button
             onClick={handleSave}
-            disabled={saved}
             className={cn(
               "w-full rounded-2xl py-3.5 font-semibold transition active:scale-[0.98]",
               saved ? "glass text-muted-foreground" : "grad-primary text-primary-foreground shadow-soft"

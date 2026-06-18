@@ -8,15 +8,18 @@ export const Route = createFileRoute("/_app/garden")({
 });
 
 const SEEDS = ["🌱", "🌿", "🌸", "🌼", "🍀", "🌻"];
-const INTERESTS = [
-  { name: "AI", grown: 78 },
-  { name: "Science", grown: 52 },
-  { name: "Business", grown: 41 },
-  { name: "World", grown: 33 },
-];
+
 
 function Garden() {
   const { prefs } = useLumora();
+  const interests = [
+  { name: "AI", grown: prefs.interests.ai },
+  { name: "Science", grown: prefs.interests.science },
+  { name: "Business", grown: prefs.interests.business },
+  { name: "Technology", grown: prefs.interests.technology },
+  { name: "Career", grown: prefs.interests.career },
+  { name: "World", grown: prefs.interests.world },
+];
   const saved = TODAY_BLOOMS.filter((b) => prefs.savedBlooms.includes(b.id));
   const month = new Date().toLocaleString("en", { month: "long" });
 
@@ -48,7 +51,7 @@ function Garden() {
         <div className="text-xs uppercase tracking-wider text-muted-foreground">This month in {month}</div>
         <div className="font-semibold mt-1 mb-3">Your curiosity is taking shape</div>
         <div className="flex flex-wrap gap-3">
-          {INTERESTS.map((i, idx) => (
+          {interests.map((i, idx) => (
             <div key={i.name} className="flex items-center gap-2 glass-strong rounded-full px-3 py-1.5 text-sm">
               <span className="text-lg">{SEEDS[idx % SEEDS.length]}</span>
               <span className="font-medium">{i.name}</span>
