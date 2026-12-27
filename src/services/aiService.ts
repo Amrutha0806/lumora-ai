@@ -1,114 +1,61 @@
 import type { NewsArticle } from "../types/news";
-import type { Bloom } from "../lib/blooms";
+import type { Bloom, BloomCategory } from "../lib/blooms";
 
-function formatCategory(category: string) {
-  switch (category) {
-    case "ai":
-      return "AI";
-
-    case "technology":
-      return "Technology";
-
-    case "science":
-      return "Science";
-
-    case "business":
-      return "Business";
-
-    case "career":
-      return "Career";
-
-    default:
-      return "World";
-  }
-}
-function createWhyPicked(
-    category: string,
-    interests?: Record<string, number>
-) {
-    if (!interests) {
-        return "Lumi picked this because it may help you understand today's important news.";
-    }
-
-    const score = interests[category.toLowerCase()] ?? 0;
-
-    if (score >= 12) {
-        return `You've been exploring ${category} a lot lately, so I knew this would interest you.`;
-    }
-
-    if (score >= 5) {
-        return `You've shown growing interest in ${category}, so I picked this for you.`;
-    }
-
-    return `This looked like a valuable discovery that might broaden your perspective.`;
+const categories: Record<NewsArticle["category"], BloomCategory> = {
+  ai: "AI",
+  technology: "Technology",
+  science: "Science",
+  world: "World",
+  business: "Business",
+  career: "Career",
+  local: "Local",
+};
+const emojis: Record<NewsArticle["category"], string> = {
+  ai: "🧠",
+  technology: "💻",
+  science: "🔬",
+  business: "📈",
+  career: "🌱",
+  world: "🌎",
+  local: "📍",
+};
+export function whyPicked(category: string, interests: Record<string, number> = {}) {
+  const score = interests[category.toLowerCase()] ?? 0;
+  if (score >= 12)
+    return `You've been exploring ${category} lately, so this matches your interests.`;
+  if (score >= 5) return `You've shown growing interest in ${category}, so I picked this for you.`;
+  return "A chance to broaden your perspective and discover something new.";
 }
 export function createBloomFromNews(
   article: NewsArticle,
-  interests?: Record<string, number>
+  interests?: Record<string, number>,
 ): Bloom {
-
-  const topInterest =
-    interests &&
-    Object.entries(interests).sort((a, b) => b[1] - a[1])[0]?.[0];
-
+  const category = categories[article.category];
   return {
     id: article.id,
-
-    category: formatCategory(article.category),
-
+    category,
     title: article.title,
-
     short: article.description,
-    
-  why: createWhyPicked(article.category, interests),
-
-  sensitive: false,
-
-    emoji:
-  article.category === "ai"
-    ? "🧠"
-    : article.category === "technology"
-    ? "💻"
-    : article.category === "science"
-    ? "🔬"
-    : article.category === "business"
-    ? "📈"
-    : article.category === "career"
-    ? "🌱"
-    : "🌎",
-
+    why: whyPicked(category, interests),
+    emoji: emojis[article.category],
+    article,
+    sensitive:
+      /\b(death|deaths|dead|war|disaster|tragedy|killed|earthquake|injur\w*|attack|abuse|victims?|violence|shooting|flood|fatal)\b/i.test(
+        article.title + " " + article.description,
+      ),
     explanations: {
-      classic:
-        article.description,
-
-      fun:
-        `Think of it like this ✨ ${article.description}`,
-
-      deep:
-        article.content ||
-        article.description,
-
-      professional:
-        `Career insight: ${article.description}`,
+      classic: article.description,
+      fun: article.description,
+      deep: article.description,
+      professional: article.description,
     },
-
     deep: {
-
-      what:
-        article.description,
-
-      why:
-        "This matters because it connects to bigger changes happening around the world.",
-
-      bigger:
-        "This topic may influence future technology, society, and careers.",
-
+      what: article.description,
+      why: "The available headline and summary do not establish the broader significance.",
+      bigger: "Open the original article for the context and supporting evidence.",
       impact:
-        "Lumi thinks this could be useful based on your interests.",
-
-      sources: [
-        article.source
-      ],
+        "Consider what this could mean for your own interests; the source may not establish that yet.",
+      sources: [article.source],
     },
   };
 }
