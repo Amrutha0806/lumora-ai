@@ -57,9 +57,9 @@ ${article.content ?? ""}
 
   const text = result.response.text();
 
-  return JSON.parse(cleanText);
   const cleanText = text
   .replace(/```json/g, "")
   .replace(/```/g, "")
   .trim();
+  return JSON.parse(cleanText);
 }

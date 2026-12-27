@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { getSupabaseBrowserClient } from "@/services/supabase";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useLumora, type Palette, type LearningStyle, type LocationMode, type NotifyTime } from "@/lib/lumora-store";
 import { Lumi } from "@/components/Lumi";
@@ -39,7 +41,22 @@ function Pill({ active, children, onClick }: { active: boolean; children: React.
 }
 
 function Me() {
-  const { prefs, update, reset } = useLumora();
+  const { authUser } = Route.useRouteContext();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState("");
+  async function signOut() {
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      const { error } = await getSupabaseBrowserClient().auth.signOut({ scope: "local" });
+      if (error) throw error;
+      window.location.replace("/login");
+    } catch {
+      setSignOutError("Unable to sign out. Try again.");
+      setSigningOut(false);
+    }
+  }
+  const { prefs, update, reset, syncError } = useLumora();
   const navigate = useNavigate();
 
   return (
@@ -136,6 +153,12 @@ function Me() {
         </Section>
       )}
 
+      <Section title="Account">
+        {syncError && <p role="status" className="text-sm text-muted-foreground mb-3">Cloud sync is unavailable. Preferences are saved on this device. Reopen Lumora to reconnect.</p>}
+        <p className="text-sm break-all mb-3">{authUser?.email ?? "Signed in"}</p>
+        {signOutError && <p role="alert" className="text-sm text-destructive mb-2">{signOutError}</p>}
+        <button type="button" onClick={signOut} disabled={signingOut} className="w-full rounded-2xl glass py-3 text-sm font-semibold disabled:opacity-50">{signingOut ? "Signing out…" : "Sign out"}</button>
+      </Section>
       <button
         onClick={() => { reset(); navigate({ to: "/onboarding" }); }}
         className="w-full text-sm text-muted-foreground py-4 mt-2"

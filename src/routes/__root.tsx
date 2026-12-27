@@ -12,6 +12,8 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LumoraProvider } from "../lib/lumora-store";
+import { getAuthUser } from "../lib/auth.functions";
+import { getSupabaseBrowserClient } from "../services/supabase";
 
 function NotFoundComponent() {
   return (
@@ -74,6 +76,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: async () => ({ authUser: await getAuthUser() }),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -116,11 +119,22 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
+  const { queryClient, authUser } = Route.useRouteContext();
+
+  useEffect(() => {
+    if (!authUser) return;
+    const { data: { subscription } } = getSupabaseBrowserClient().auth.onAuthStateChange((_event, session) => {
+      if (!session || session.user.id !== authUser.id) {
+        // A full reload discards the prior user’s query and preference state.
+        window.location.replace(session ? "/" : "/login");
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [authUser?.id]);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <LumoraProvider>
+      <LumoraProvider key={authUser?.id ?? "guest"} userId={authUser?.id}>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
       </LumoraProvider>
