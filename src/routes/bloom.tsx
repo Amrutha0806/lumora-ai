@@ -1,3 +1,4 @@
+import { requireAuth } from "@/lib/require-auth";
 import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { TODAY_BLOOMS, type Bloom } from "@/lib/blooms";
@@ -9,6 +10,7 @@ import { z } from "zod";
 const SENSITIVE_KEYWORDS = ["death", "war", "disaster", "tragedy", "killed", "earthquake"];
 
 export const Route = createFileRoute("/bloom")({
+  beforeLoad: requireAuth,
   validateSearch: z.object({
     start: z.number().int().min(0).optional(),
   }),

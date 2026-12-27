@@ -1,3 +1,4 @@
+import { requireAuth } from "@/lib/require-auth";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Lumi, Sparkles } from "@/components/Lumi";
@@ -5,6 +6,7 @@ import { useLumora, type Palette, type Purpose, type LearningStyle, type Locatio
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/onboarding")({
+  beforeLoad: requireAuth,
   component: Onboarding,
 });
 

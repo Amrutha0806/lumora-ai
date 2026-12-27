@@ -1,9 +1,11 @@
+import { requireAuth } from "@/lib/require-auth";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useLumora } from "@/lib/lumora-store";
 import { Lumi } from "@/components/Lumi";
 
 export const Route = createFileRoute("/")({
+  beforeLoad: requireAuth,
   component: Index,
 });
 
