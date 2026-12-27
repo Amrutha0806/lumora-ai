@@ -12,6 +12,7 @@ import { TODAY_BLOOMS, type Bloom } from "./blooms";
 import { createBloomFromNews } from "../services/aiService";
 import { getTodayNews } from "../services/newsService";
 import { dailyDeck, rankBlooms } from "./news-ranking";
+import { profileStorageKey, PreferencesSchema } from "./account-backup";
 import { recommendationScores } from "./lumi-intelligence";
 import {
   EMPTY_INTERESTS,
@@ -62,12 +63,13 @@ const DEFAULT_PREFS: Prefs = {
   completedToday: 0,
   streak: 0,
 };
-const KEY = "lumora.prefs.v1";
+
 type Ctx = {
   prefs: Prefs;
   hydrated: boolean;
   update: (patch: Partial<Prefs>) => void;
   reset: () => void;
+  replacePrefs: (prefs: Prefs) => void;
   blooms: Bloom[];
   allBlooms: Bloom[];
   saved: Bloom[];
@@ -79,7 +81,8 @@ type Ctx = {
 };
 const StoreCtx = createContext<Ctx | null>(null);
 
-export function LumoraProvider({ children }: { children: ReactNode }) {
+export function LumoraProvider({ children, userId }: { children: ReactNode; userId?: string }) {
+  const KEY = profileStorageKey(userId);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [hydrated, setHydrated] = useState(false);
   const [day, setDay] = useState("");
@@ -195,6 +198,10 @@ export function LumoraProvider({ children }: { children: ReactNode }) {
     [],
   );
   const reset = useCallback(() => setPrefs(rollDay(DEFAULT_PREFS, localDay())), []);
+  const replacePrefs = useCallback(
+    (value: Prefs) => setPrefs(rollDay(PreferencesSchema.parse(value), localDay())),
+    [],
+  );
   const refreshFeed = () => {
     void query.refetch();
   };
@@ -206,6 +213,7 @@ export function LumoraProvider({ children }: { children: ReactNode }) {
         hydrated,
         update,
         reset,
+        replacePrefs,
         blooms,
         allBlooms,
         saved,

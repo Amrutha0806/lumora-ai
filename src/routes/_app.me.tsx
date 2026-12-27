@@ -7,6 +7,7 @@ import {
   type NotifyTime,
 } from "@/lib/lumora-store";
 import { Lumi } from "@/components/Lumi";
+import { AccountPanel } from "@/components/AccountPanel";
 import { InstallLumora } from "@/components/InstallLumora";
 import { RegionDetector } from "@/components/RegionDetector";
 import { cn } from "@/lib/utils";
@@ -82,6 +83,10 @@ function Me() {
           <p className="text-sm text-muted-foreground">Shape how Lumi shows up.</p>
         </div>
       </div>
+
+      <Section title="Your account">
+        <AccountPanel />
+      </Section>
 
       <Section title="Install on your phone">
         <InstallLumora />

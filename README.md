@@ -41,6 +41,15 @@ Set the keys only in your local `.env`, or in the host's **server** environment:
 - Public production builds intentionally serve sample news and source-only/local fallbacks, even if provider environment variables are present. Live provider access remains available for development. Do not expose a development server publicly with live credentials. Phase 3B must replace this build-time guard with authenticated, durable quota-protected provider endpoints before live deployment.
 - The preferred notification time remains stored only; Settings explicitly says background notifications are not enabled.
 
+## Phase 3B1: account backups
+
+- Optional browser-side Supabase email/password signup, email confirmation, sign-in and sign-out in Settings. Guest mode stays available. The auth client is initialized only on the browser; server rendering does not load personal account data.
+- Separate local storage namespaces for guest and each account. A user can explicitly copy guest progress into their signed-in account. Signing out hides that account's device data from guest UI; browser storage is not encrypted, so shared devices should be handled carefully.
+- Back up and restore preferences, saved Bloom snapshots and learning progress with explicit confirmation. This is intentional, versioned **manual** synchronization, not automatic cross-device merge; revision checks prevent blind overwrites. Chat messages and API keys are not included.
+- Reviewed SQL setup: `docs/supabase-account-bootstrap.sql`. Do not run it on the wrong project. It creates an ownership-protected, RLS-enabled backup table with no anonymous access and a size bound. Database application, live sign-in, email delivery and two-account RLS verification are still pending.
+- Configuration: set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the local/hosting environment before building. These are browser-safe project settings, not secret keys. Configure Supabase Auth Site URL and allowed redirects for the actual deployment origin and `/me` (plus local dev if needed). Keep email verification enabled. Never add secret/service-role keys to browser variables. With no public configuration, the app stays in guest mode.
+- Production provider endpoints remain blocked until trusted article lookup, verified server authentication and a durable quota guard are ready. Background notifications, password recovery, automatic conflict-aware merge and account deletion still require implementation.
+
 ## Verification
 
 ```bash

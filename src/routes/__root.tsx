@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LumoraProvider } from "../lib/lumora-store";
+import { AccountProvider, useAccount } from "../lib/account-auth";
 
 function NotFoundComponent() {
   return (
@@ -151,10 +152,26 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <LumoraProvider>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
-      </LumoraProvider>
+      <AccountProvider>
+        <AccountScopedApp />
+      </AccountProvider>
     </QueryClientProvider>
+  );
+}
+
+function AccountScopedApp() {
+  const { user, loading } = useAccount();
+  if (loading)
+    return (
+      <main className="min-h-dvh grid place-items-center">
+        <p role="status" className="text-sm text-muted-foreground">
+          Opening your Lumora space…
+        </p>
+      </main>
+    );
+  return (
+    <LumoraProvider key={user?.id ?? "guest"} userId={user?.id}>
+      <Outlet />
+    </LumoraProvider>
   );
 }
