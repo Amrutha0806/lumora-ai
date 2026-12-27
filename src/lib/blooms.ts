@@ -1,9 +1,11 @@
+import type { NewsArticle } from "../types/news";
 import type { LearningStyle } from "./lumora-store";
 
 export type BloomCategory = "AI" | "Technology" | "World" | "Business" | "Science" | "Career" | "Local";
 
 export interface Bloom {
   id: string;
+  article?: NewsArticle;
   category: BloomCategory;
   title: string;
   short: string;
