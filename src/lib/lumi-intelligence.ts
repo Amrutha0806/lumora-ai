@@ -2,6 +2,69 @@ import { z } from "zod";
 import type { Bloom } from "./blooms";
 import type { Prefs } from "./lumora-store";
 
+export const supportedLanguage = z.enum([
+  "English",
+  "Telugu",
+  "Hindi",
+  "French",
+  "Spanish",
+  "German",
+  "Japanese",
+  "Portuguese",
+  "Chinese",
+  "Mandarin",
+  "Arabic",
+  "Russian",
+  "Italian",
+  "Dutch",
+  "Greek",
+  "Swedish",
+  "Norwegian",
+  "Romanian",
+  "Ukrainian",
+]);
+const topic = z.enum(["ai", "technology", "science", "world", "business", "career", "local"]);
+export const ChatInputSchema = z
+  .object({
+    messages: z
+      .array(
+        z.object({
+          role: z.enum(["user", "assistant"]),
+          text: z.string().trim().min(1).max(900),
+        }),
+      )
+      .min(1)
+      .max(6),
+    stories: z
+      .array(
+        z
+          .object({
+            articleId: z.string().min(1).max(2048).startsWith("news:"),
+            ref: z.number().int().min(1).max(8),
+            scope: z.enum(["daily", "saved"]),
+          })
+          .strict(),
+      )
+      .max(8),
+    style: z.enum(["classic", "fun", "deep", "professional"]),
+    language: supportedLanguage,
+    interests: z.array(topic).max(5),
+    savedTopics: z
+      .array(z.enum(["AI", "Technology", "World", "Business", "Science", "Career", "Local"]))
+      .max(5),
+    purpose: z.enum(["career", "world", "smarter", "build", "exploring"]).optional(),
+    perspective: z.boolean(),
+    adultDeveloperConsent: z.boolean(),
+  })
+  .strict()
+  .refine(
+    (r) =>
+      r.messages.at(-1)?.role === "user" &&
+      new Set(r.stories.map((s) => s.ref)).size === r.stories.length &&
+      new Set(r.stories.map((s) => s.articleId)).size === r.stories.length,
+  );
+export type ChatInput = z.infer<typeof ChatInputSchema>;
+
 const story = z.object({
   ref: z.number().int().min(1).max(8),
   title: z.string().min(1).max(400),
@@ -78,7 +141,8 @@ export function topInterests(scores: Record<string, number>) {
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5)
-    .map(([k]) => k);
+    .map(([k]) => topic.safeParse(k))
+    .flatMap((result) => (result.success ? [result.data] : []));
 }
 
 // Declared goals gently seed recommendations without inventing Garden engagement.
@@ -106,11 +170,7 @@ export function storyContext(blooms: Bloom[], dailyIds: Set<string>) {
     .slice(0, 8)
     .map((b, i) => ({
       ref: i + 1,
-      title: b.title.slice(0, 400),
-      description: b.short.slice(0, 1600),
-      source: b.article!.source.slice(0, 200),
-      date: b.article!.publishedAt.slice(0, 30),
-      category: b.category,
+      articleId: b.article!.id,
       scope: (dailyIds.has(b.id) ? "daily" : "saved") as "daily" | "saved",
     }));
 }

@@ -1,9 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { getNews } from "./news.server";
-
+import { supportedLanguage } from "../lumi-intelligence";
+import { pilotNews } from "./pilot.server";
 export const fetchDailyNews = createServerFn({ method: "POST" })
   .validator(
-    z.object({ language: z.string().max(40), region: z.string().trim().max(80).optional() }),
+    z
+      .object({
+        language: supportedLanguage,
+        region: z
+          .string()
+          .trim()
+          .max(80)
+          .regex(/^[\p{L}\p{N}\s,.-]*$/u)
+          .optional(),
+      })
+      .strict(),
   )
-  .handler(({ data }) => (import.meta.env.PROD ? [] : getNews(data)));
+  .handler(({ data }) => pilotNews(data));

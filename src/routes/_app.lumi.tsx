@@ -3,8 +3,9 @@ import { useState, useRef, useEffect } from "react";
 import { Lumi } from "@/components/Lumi";
 import { useLumora } from "@/lib/lumora-store";
 import { cn } from "@/lib/utils";
+import { providerLanguage, looksPrivate } from "@/lib/provider-policy";
 import { askLumi } from "@/lib/api/gemini.functions";
-import { storyContext, topInterests, type ChatRequest } from "@/lib/lumi-intelligence";
+import { storyContext, topInterests, type ChatInput } from "@/lib/lumi-intelligence";
 
 export const Route = createFileRoute("/_app/lumi")({ component: LumiTab });
 
@@ -32,6 +33,7 @@ function LumiTab() {
   const [msgs, setMsgs] = useState<Msg[]>([INITIAL]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
+  const [adultDeveloperConsent, setAdultDeveloperConsent] = useState(false);
   const busy = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -43,7 +45,7 @@ function LumiTab() {
   }, [msgs, typing]);
 
   async function send(text: string) {
-    const question = text.trim().slice(0, 1800);
+    const question = text.trim().slice(0, 900);
     if (!question || busy.current) return;
     busy.current = true;
     const userMsg: Msg = { id: crypto.randomUUID(), role: "you", text: question };
@@ -57,38 +59,34 @@ function LumiTab() {
       .filter((b) => b.article && !seen.has(b.id) && (seen.add(b.id), true))
       .slice(0, 8);
     const evidence = storyContext(candidates, new Set(blooms.map((b) => b.id)));
-    const request: ChatRequest = {
+    const request: ChatInput = {
       messages: history
         .filter((m) => m.id !== "welcome" && !m.fallback)
-        .slice(-10)
+        .slice(-6)
         .map((m) => ({
           role: m.role === "you" ? "user" : "assistant",
-          text: m.text.slice(0, 1800),
+          text: m.text.slice(0, 900),
         })),
       stories: evidence,
       style: prefs.learningStyle,
-      language: prefs.comfortLanguage,
+      language: providerLanguage(prefs.comfortLanguage),
       interests: topInterests(prefs.interests),
-      career: prefs.purpose === "career" ? prefs.careerField?.slice(0, 120) : undefined,
-      careerFocus: prefs.purpose === "career" ? prefs.careerHelp?.slice(0, 120) : undefined,
       purpose: prefs.purpose ?? undefined,
       perspective: prefs.perspective,
+      adultDeveloperConsent,
       savedTopics: [...new Set(saved.map((b) => b.category))].slice(0, 5),
     };
     let reply: Msg;
     try {
+      if (!adultDeveloperConsent || request.messages.some((m) => looksPrivate(m.text)))
+        throw Error("AI consent or privacy check");
       const result = await askLumi({ data: request });
       if (result.status === "ai") {
         reply = {
           id: crypto.randomUUID(),
           role: "lumi",
           text: result.chat.reply,
-          sources: result.chat.references.flatMap((ref) => {
-            const b = candidates[ref - 1];
-            return b?.article
-              ? [{ title: b.title, url: b.article.url, source: b.article.source }]
-              : [];
-          }),
+          sources: result.sources,
         };
       } else throw new Error("Lumi unavailable");
     } catch {
@@ -101,10 +99,14 @@ function LumiTab() {
           summary && feedStatus !== "loading"
             ? (feedStatus === "demo"
                 ? "Sample discoveries (not current news):"
-                : "Here are your current headlines:") +
+                : "Here are your recent provider headlines (check publication dates):") +
               "\n" +
               blooms.map((b) => "• " + b.title).join("\n")
-            : "I'm having trouble connecting to my AI service right now. You can still read your Blooms and their original sources. Try asking again later.",
+            : !adultDeveloperConsent
+              ? "Live AI is off. You can still explore your Blooms and their sources."
+              : looksPrivate(question)
+                ? "I won’t send private information to the AI service. Try a general news question instead."
+                : "My developer-test AI is unavailable right now. You can still read the original sources.",
       };
     } finally {
       busy.current = false;
@@ -131,9 +133,21 @@ function LumiTab() {
         )}
       </div>
       <p className="px-5 mb-3 text-xs text-muted-foreground">
-        Messages and selected news context are sent to Gemini when you ask. Avoid sharing private
-        information. AI can make mistakes; check the sources. Chat history stays in this session.
+        Live AI is restricted to approved adult developer testing. Otherwise Lumi uses local
+        fallback. Google may use and review free-tier prompts and responses; never share personal,
+        sensitive or confidential details. AI can make mistakes.
       </p>
+      <label className="mx-5 mb-3 text-xs text-muted-foreground flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={adultDeveloperConsent}
+          onChange={(e) => setAdultDeveloperConsent(e.target.checked)}
+        />
+        <span>
+          I am 18+ and consent to sending non-personal developer-test questions to Gemini.
+        </span>
+      </label>
       <div className="flex-1 px-4 space-y-3 overflow-y-auto" aria-live="polite">
         {msgs.map((m) => (
           <div
@@ -210,7 +224,7 @@ function LumiTab() {
           <input
             aria-label="Ask Lumi"
             value={input}
-            maxLength={1800}
+            maxLength={900}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask Lumi anything…"
             className="min-w-0 flex-1 bg-transparent outline-none px-3 py-2 text-[15px]"

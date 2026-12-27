@@ -57,6 +57,11 @@ function Today() {
           </button>
         </div>
       )}
+      {feedStatus === "live" && (
+        <p className="text-xs text-muted-foreground mb-3">
+          Recent GNews headlines · free feed may be delayed 12 hours or more. Check source dates.
+        </p>
+      )}
       {/* progress card */}
       <div className="glass rounded-3xl p-5 mb-4">
         <div className="flex items-center justify-between mb-2.5">

@@ -49,7 +49,7 @@ async function fetchFeed(params: Record<string, string>, local = false): Promise
   requests++;
   const { endpoint, ...query } = params;
   const url = new URL("https://gnews.io/api/v4/" + endpoint);
-  for (const [k, v] of Object.entries({ ...query, max: "10", apikey: key }))
+  for (const [k, v] of Object.entries({ ...query, max: "10", truncate: "content", apikey: key }))
     url.searchParams.set(k, v);
   const res = await fetch(url, { signal: AbortSignal.timeout(12000) });
   if (!res.ok) throw new Error("News provider unavailable");
@@ -67,19 +67,20 @@ async function fetchFeed(params: Record<string, string>, local = false): Promise
       {
         id: "news:" + sourceUrl.href,
         title: a.title,
-        description: a.description || "Read the original article for details.",
-        content: a.content ?? undefined,
+        description: (a.description || "Read the original article for details.").slice(0, 250),
         category: local ? "local" : classifyNews(a.title + " " + (a.description ?? "")),
         source: a.source.name,
         url: sourceUrl.href,
         publishedAt: a.publishedAt,
-        imageUrl: a.image ?? undefined,
       },
     ];
   });
 }
 
-export async function getNews({ language, region }: { language: string; region?: string }) {
+export async function getNews(
+  { language, region }: { language: string; region?: string },
+  reserve?: (count: number) => Promise<boolean>,
+) {
   const lang = languages[language] ?? "en";
   const normalized = region
     ?.trim()
@@ -90,6 +91,8 @@ export async function getNews({ language, region }: { language: string; region?:
   const cached = cache.get(key);
   if (cached && cached.expires > Date.now()) return cached.promise;
   const promise = (async () => {
+    if (reserve && !(await reserve(terms.length ? 4 : 3)))
+      throw Error("Shared news quota unavailable");
     const requests = [
       fetchFeed({
         endpoint: "search",

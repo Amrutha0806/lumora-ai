@@ -53,6 +53,11 @@ function Explore() {
                 Sample discoveries — live news unavailable.
               </p>
             )}
+            {feedStatus === "live" && (
+              <p className="text-xs text-muted-foreground">
+                Recent GNews headlines · publication times may be delayed.
+              </p>
+            )}
             {items.map((b) => (
               <BloomPreviewCard
                 key={b.id}

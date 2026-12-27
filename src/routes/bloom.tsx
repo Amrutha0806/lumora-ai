@@ -8,8 +8,10 @@ import { Lumi } from "@/components/Lumi";
 import { cn } from "@/lib/utils";
 import { generateDeepBloom } from "@/services/geminiService";
 import { generateMeme } from "@/lib/api/gemini.functions";
-import { fallbackDeep, type DeepBloom, type DeepRequest } from "@/lib/deep-bloom";
+import { fallbackDeep, type DeepBloom } from "@/lib/deep-bloom";
 import { z } from "zod";
+import { providerLanguage, type DeepInput } from "@/lib/provider-policy";
+import { topInterests } from "@/lib/lumi-intelligence";
 
 export const Route = createFileRoute("/bloom")({
   beforeLoad: requireAuth,
@@ -197,11 +199,8 @@ function BloomCard({
     queryFn: () =>
       generateMeme({
         data: {
-          title: bloom.title.slice(0, 400),
-          description: bloom.short.slice(0, 1800),
-          category: bloom.category,
-          language: prefs.primaryLanguage,
-          sensitive: !!bloom.sensitive,
+          articleId: bloom.article?.id ?? "",
+          language: providerLanguage(prefs.primaryLanguage),
         },
       }),
     enabled: wantsMeme,
@@ -326,22 +325,12 @@ function buildSections(deep: DeepBloom, perspective: boolean): Section[] {
 
 function LearnMore({ bloom, onBack }: { bloom: Bloom; onBack: () => void }) {
   const { prefs, toggleSave, markRead } = useLumora();
-  const [request] = useState<DeepRequest>(() => ({
-    title: bloom.title.slice(0, 400),
-    description: bloom.short.slice(0, 3000),
-    content: bloom.article?.content?.slice(0, 8000),
-    source: (bloom.article?.source ?? "Sample discovery").slice(0, 200),
-    category: bloom.category,
+  const [request] = useState<DeepInput>(() => ({
+    articleId: bloom.article?.id ?? "",
     style: bloom.sensitive ? "classic" : prefs.learningStyle,
-    language: prefs.comfortLanguage,
-    career: prefs.purpose === "career" ? prefs.careerField?.slice(0, 120) : undefined,
-    interests: Object.entries(prefs.interests)
-      .filter(([, n]) => n > 0)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
-      .map(([k]) => k),
+    language: providerLanguage(prefs.comfortLanguage),
+    interests: topInterests(prefs.interests),
     perspective: prefs.perspective,
-    sensitive: !!bloom.sensitive,
   }));
   const result = useQuery({
     queryKey: ["deep-bloom", bloom.id, request],
@@ -440,7 +429,7 @@ function DeepReader({
           </div>
           <div className="text-xs text-muted-foreground">
             {isAI
-              ? "AI explanation · based on the supplied article"
+              ? "AI explanation · based on a limited source summary"
               : bloom.article
                 ? "AI unavailable · source summary and reading prompts"
                 : "Sample explanation · demo"}

@@ -17,7 +17,7 @@ Set the keys only in your local `.env`, or in the host's **server** environment:
 - `GNEWS_API_KEY` — your GNews key.
 - `GEMINI_API_KEY` — your Google AI Studio key.
 - `GEMINI_MODEL` — a Gemini model enabled for your account (default: gemini-2.5-flash; adjust if unavailable).
-  Never commit actual keys. Do not use `VITE_` variables for secrets. If using older browser-exposed keys, revoke/rotate them. Without either key the app gracefully presents clearly labelled sample news or source-only explanations; no credentials are needed for unit tests.
+  Never commit actual keys. Do not use `VITE_` variables for secrets. If using older browser-exposed keys, revoke/rotate them. Provider keys alone do not enable live traffic. Live use is restricted to an explicitly configured private pilot; see `docs/PROVIDER_PILOT.md`. Without pilot access the app presents labelled sample news or source-only explanations; no credentials are needed for unit tests.
 
 ## Phase 1: intelligence foundation
 
@@ -38,14 +38,20 @@ Set the keys only in your local `.env`, or in the host's **server** environment:
 
 - Web app manifest and two home-screen icons converted from the existing Lumi artwork; standalone display mode and a Settings install control with a browser-menu alternative.
 - The production service worker caches only the offline notice and icon. It never caches private settings, personalized HTML, news, or AI results.
-- Public production builds intentionally serve sample news and source-only/local fallbacks, even if provider environment variables are present. Live provider access remains available for development. Do not expose a development server publicly with live credentials. Phase 3B must replace this build-time guard with authenticated, durable quota-protected provider endpoints before live deployment.
+- Public builds serve sample news and local fallbacks by default. Phase 3C replaces the build-time-only guard with fail-closed verified-account pilot authorization, server-only trusted evidence and durable usage limits; no public unrestricted provider traffic.
 - The preferred notification time remains stored only; Settings explicitly says background notifications are not enabled.
 
 ## Phase 3B: unified account authentication and backup
 
 - Configured deployments use server-verified email/password accounts, PKCE confirmation, recovery and protected routes. Unconfigured builds preserve a local guest/demo experience. No hardcoded project credentials; see `docs/SUPABASE_AUTH.md`.
 - Reuses the existing `lumora_profiles` table. Both RLS and revision/size-limit migrations are applied to the Lumora project. Back up and restore preferences, saved Blooms and learning progress with explicit confirmation and revision checks; no blind automatic overwrites. Account-local data stays separate from guest data. Guest import is explicit, and local browser storage is not encrypted.
-- Static PWA and provider production demo boundaries are preserved. Dynamic responses are private/no-store. Live email and two-account verification, account deletion, background notifications, trusted article lookup and durable live-provider quotas are still pending.
+- Static PWA and provider production demo boundaries are preserved. Dynamic responses are private/no-store. Live email and two-account verification, account deletion and background notifications are still pending.
+
+## Phase 3C: safe provider foundation
+
+- Shared, durable DB-backed quota slots for GNews/Gemini, explicit approved adult developer pilot, fail-closed behavior and bounded recent news metadata. The approved pilot is **disabled by default**; no secret keys are committed and no real provider requests were made.
+- Deep Bloom, meme and Lumi chat endpoints now accept article IDs only; server-fetched evidence and canonical citations replace untrusted client text. Expired or missing stories fall back to source summaries. Original UI, learning modes and saved progress remain intact.
+- GNews free-tier content is delayed, and provider terms do not automatically permit all public uses. Gemini free-tier terms restrict public consumer use and handling of personal data. Approved private evaluation only until plan/eligibility and content rights are confirmed; no paid subscription or trial added. See `docs/PROVIDER_PILOT.md` for secrets, switches, limits and remaining live checks.
 
 ## Verification
 
@@ -59,5 +65,5 @@ Tests use mocked providers and no paid traffic. Browser/device walkthrough: comp
 
 ## Deployment status / limitations
 
-This is a development baseline, not a production launch. Build requires a host that runs TanStack Start's server code (not static-only hosting). Before public live deployment (the production build currently blocks live provider calls), add authentication, database sync, trusted server-side article lookup, a durable shared rate limiter, and provider spend/quota controls. Current best-effort in-memory request limits are per runtime instance, not abuse-proof. Keep live credentials out of public demo deployments until these controls exist. No paid subscription was added.
+This is a development baseline, not a production launch. Build requires a host that runs TanStack Start's server code (not static-only hosting). Before enabling a broader live deployment, verify provider terms/rights, actual project quotas and billing settings, real Auth and two-account separation, live pilot flows, background cleanup and notification behavior. Keep public portfolio deployments in demo mode unless those conditions are satisfied. No paid subscription was added.
 GNews coverage and freshness depend on the provider/plan. Classification and deduplication are heuristic; no guarantee of balanced sources or perfect topic detection. For unsupported provider languages the feed uses English; Gemini receives the comfort-language preference. Regional detection needs permission, HTTPS and the third-party lookup; regional coverage depends on provider data. Notification time is stored, not scheduled. Live authenticated account testing, automatic conflict-aware sync, full language translation, polished custom plant artwork, and deployment are future work. Live-provider and phone verification are still pending. Demo articles are illustrative, not verified current headlines.

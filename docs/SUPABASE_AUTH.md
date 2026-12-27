@@ -4,7 +4,7 @@ The integration branch combines the verified intelligence/PWA branch with PKCE l
 
 ## Local or Codespaces configuration
 
-Use Node.js 22.18+ and npm. Set the two browser-safe public values in the ignored .env (copy .env.example). Never add a secret/service_role key to VITE_ variables. Provider secrets are server-only and public production builds continue to block live GNews/Gemini calls until their authorization, durable quota and trusted evidence checks are implemented.
+Use Node.js 22.18+ and npm. Set the two browser-safe public values in the ignored .env (copy .env.example). Never add a secret/service_role key to VITE_ variables. Provider secrets are server-only and public builds remain demo-only unless the independent, explicit private developer pilot is configured (see PROVIDER_PILOT.md).
 
 - VITE_SUPABASE_URL: the Lumora project's API URL.
 - VITE_SUPABASE_PUBLISHABLE_KEY: the project's enabled publishable key.
