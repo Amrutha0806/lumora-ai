@@ -1,3 +1,4 @@
+import { requireAuth } from "@/lib/require-auth";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -11,6 +12,7 @@ import { fallbackDeep, type DeepBloom, type DeepRequest } from "@/lib/deep-bloom
 import { z } from "zod";
 
 export const Route = createFileRoute("/bloom")({
+  beforeLoad: requireAuth,
   validateSearch: z.object({
     start: z.number().int().min(0).optional(),
     bloomId: z.string().optional(),

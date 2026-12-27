@@ -82,16 +82,26 @@ test("backup size limit prevents oversized payloads", () => {
   );
   assert.throws(() => prepareBackup({ ...baseline(), savedDetails: details }), /too large/);
 });
-test("reviewed SQL enables RLS, limits grants and keeps update ownership checks", () => {
-  // Static contract check only; authenticated role isolation must also be tested on the database.
-  const sql = readFileSync(
-    new URL("../docs/supabase-account-bootstrap.sql", import.meta.url),
+test("ordered SQL enables ownership RLS, limits grants and protects revisions", () => {
+  const original = readFileSync(
+    new URL(
+      "../supabase/migrations/20261227161358_create_lumora_profiles_with_rls.sql",
+      import.meta.url,
+    ),
     "utf8",
   );
-  assert.match(sql, /enable row level security/i);
-  assert.match(sql, /revoke all on public\.lumora_backups from public, anon, authenticated/i);
-  assert.match(sql, /grant select, insert, update on public\.lumora_backups to authenticated/i);
-  assert.equal((sql.match(/\(select auth\.uid\(\)\) = user_id/g) || []).length, 4);
-  assert.match(sql, /new\.revision := old\.revision \+ 1/i);
-  assert.match(sql, /security invoker/i);
+  const version = readFileSync(
+    new URL("../supabase/migrations/20261227162723_version_lumora_profiles.sql", import.meta.url),
+    "utf8",
+  );
+  assert.match(original, /enable row level security/i);
+  assert.match(
+    original,
+    /revoke all on table public\.lumora_profiles from public, anon, authenticated/i,
+  );
+  assert.equal((original.match(/\(select auth\.uid\(\)\) = user_id/g) || []).length, 4);
+  assert.match(version, /octet_length\(preferences::text\) <= 524288/i);
+  assert.match(version, /grant insert \(user_id, preferences\), update \(preferences\)/i);
+  assert.match(version, /new\.revision := old\.revision \+ 1/i);
+  assert.match(version, /security invoker/i);
 });

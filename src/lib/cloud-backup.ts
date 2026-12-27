@@ -14,28 +14,28 @@ async function verifiedAccount(expectedId: string) {
 export async function readCloudBackup(expectedId: string) {
   const { client, id } = await verifiedAccount(expectedId);
   const { data, error } = await client
-    .from("lumora_backups")
-    .select("snapshot,revision,updated_at")
+    .from("lumora_profiles")
+    .select("preferences,revision,updated_at")
     .eq("user_id", id)
     .maybeSingle();
   if (error) throw Error("Couldn't reach your backup. Try again later.");
   if (!data) return null;
-  const prefs = decodeBackup(data.snapshot);
+  const prefs = decodeBackup({ version: 1, prefs: data.preferences });
   return { prefs, revision: Number(data.revision), updated_at: String(data.updated_at) };
 }
 export async function writeCloudBackup(expectedId: string, prefs: Prefs, revision: number | null) {
   const { client, id } = await verifiedAccount(expectedId);
-  const snapshot = BackupSchema.parse(prepareBackup(prefs));
+  const { prefs: preferences } = BackupSchema.parse(prepareBackup(prefs));
   const result =
     revision === null
       ? await client
-          .from("lumora_backups")
-          .insert({ user_id: id, snapshot })
+          .from("lumora_profiles")
+          .insert({ user_id: id, preferences })
           .select("revision,updated_at")
           .single()
       : await client
-          .from("lumora_backups")
-          .update({ snapshot })
+          .from("lumora_profiles")
+          .update({ preferences })
           .eq("user_id", id)
           .eq("revision", revision)
           .select("revision,updated_at")

@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { Link } from "@tanstack/react-router";
 import { useAccount } from "@/lib/account-auth";
 import { useLumora } from "@/lib/lumora-store";
 import { getSupabase } from "@/lib/supabase-client";
@@ -7,15 +8,10 @@ import { readCloudBackup, writeCloudBackup } from "@/lib/cloud-backup";
 
 const button =
   "w-full rounded-2xl px-4 py-2.5 text-sm font-medium transition active:scale-[0.99] disabled:opacity-50";
-const input =
-  "w-full glass rounded-2xl px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-primary";
 
 export function AccountPanel() {
-  const { configured, user, unavailable } = useAccount();
+  const { configured, user } = useAccount();
   const { prefs, hydrated, replacePrefs } = useLumora();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [confirm, setConfirm] = useState<"backup" | "restore" | "import" | null>(null);
@@ -37,27 +33,6 @@ export function AccountPanel() {
       inFlight.current = false;
       setBusy(false);
     }
-  }
-  async function authenticate(e: React.FormEvent) {
-    e.preventDefault();
-    await run(async () => {
-      const client = getSupabase();
-      if (!client) throw Error("Cloud accounts are not available.");
-      const credentials = { email: email.trim(), password };
-      setPassword("");
-      if (mode === "signup") {
-        const { data, error } = await client.auth.signUp({
-          ...credentials,
-          options: { emailRedirectTo: new URL("/me", window.location.origin).href },
-        });
-        if (error) throw Error("Couldn't create an account. Check the details and try again.");
-        if (!data.session) setMessage("Check your email to confirm your account, then sign in.");
-      } else {
-        const { error } = await client.auth.signInWithPassword(credentials);
-        if (error)
-          throw Error("Couldn't sign in. Check your email, password and email confirmation.");
-      }
-    });
   }
   async function backup() {
     if (!user) return;
@@ -136,6 +111,7 @@ export function AccountPanel() {
       if (!client) return;
       const { error } = await client.auth.signOut({ scope: "local" });
       if (error) throw Error("Couldn't sign out. Try again.");
+      window.location.replace("/login");
     });
   }
   if (!configured)
@@ -147,60 +123,9 @@ export function AccountPanel() {
     );
   if (!user)
     return (
-      <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">
-          {unavailable
-            ? "Cloud sign-in is temporarily unavailable. You can continue as a guest."
-            : "Create a private account to back up your Blooms, preferences and garden. Guest mode works without an account."}
-        </p>
-        <form className="space-y-2" onSubmit={authenticate}>
-          <input
-            className={input}
-            type="email"
-            aria-label="Email"
-            placeholder="Email address"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            maxLength={254}
-          />
-          <input
-            className={input}
-            type="password"
-            aria-label="Password"
-            placeholder="Password (at least 8 characters for new accounts)"
-            autoComplete={mode === "signup" ? "new-password" : "current-password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            minLength={mode === "signup" ? 8 : undefined}
-            maxLength={128}
-            required
-          />
-          <button
-            disabled={busy}
-            type="submit"
-            className={button + " grad-primary text-primary-foreground"}
-          >
-            {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
-          </button>
-        </form>
-        <button
-          className="text-xs text-primary underline"
-          disabled={busy}
-          onClick={() => {
-            setMode(mode === "signin" ? "signup" : "signin");
-            setMessage("");
-          }}
-        >
-          {mode === "signin" ? "Create a new account" : "Already have an account? Sign in"}
-        </button>
-        {message && (
-          <p role="status" className="text-xs text-muted-foreground">
-            {message}
-          </p>
-        )}
-      </div>
+      <Link to="/login" className="text-sm text-primary underline">
+        Sign in to your account
+      </Link>
     );
   return (
     <div className="space-y-2">

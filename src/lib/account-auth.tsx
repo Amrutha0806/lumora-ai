@@ -1,55 +1,35 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { User } from "@supabase/supabase-js";
-import { accountConfigured, getSupabase } from "./supabase-client";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
+import type { AuthUser } from "./auth.functions";
+import { accountConfigured } from "./supabase-config";
+import { getSupabase } from "./supabase-client";
 
-type Account = { configured: boolean; loading: boolean; user: User | null; unavailable: boolean };
-const Auth = createContext<Account>({
-  configured: false,
-  loading: false,
-  user: null,
-  unavailable: false,
-});
-export function AccountProvider({ children }: { children: ReactNode }) {
-  const [auth, setAuth] = useState<Account>({
-    configured: accountConfigured,
-    loading: accountConfigured,
-    user: null,
-    unavailable: false,
-  });
+type Account = { configured: boolean; user: AuthUser | null };
+const Auth = createContext<Account>({ configured: false, user: null });
+
+// Account identity comes from the verified server route, not an unverified browser cache.
+export function AccountProvider({
+  children,
+  user,
+}: {
+  children: ReactNode;
+  user: AuthUser | null;
+}) {
   useEffect(() => {
-    let alive = true;
+    if (!user) return;
     const client = getSupabase();
-    if (!client) {
-      setAuth({
-        configured: accountConfigured,
-        loading: false,
-        user: null,
-        unavailable: accountConfigured,
-      });
-      return;
-    }
-    const timer = setTimeout(() => {
-      if (alive) setAuth((p) => (p.loading ? { ...p, loading: false, unavailable: true } : p));
-    }, 8000);
+    if (!client) return;
     const {
       data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
-      if (alive) {
-        clearTimeout(timer);
-        setAuth({
-          configured: true,
-          loading: false,
-          user: session?.user ?? null,
-          unavailable: false,
-        });
+    } = client.auth.onAuthStateChange((event, session) => {
+      if (window.location.pathname === "/auth/callback") return;
+      if (event === "SIGNED_OUT" || (event === "SIGNED_IN" && session?.user.id !== user.id)) {
+        // Reload to discard the previous user's React Query and preference state.
+        window.location.replace(session ? "/" : "/login");
       }
     });
-    return () => {
-      alive = false;
-      clearTimeout(timer);
-      subscription.unsubscribe();
-    };
-  }, []);
-  return <Auth.Provider value={auth}>{children}</Auth.Provider>;
+    return () => subscription.unsubscribe();
+  }, [user?.id]);
+
+  return <Auth.Provider value={{ configured: accountConfigured, user }}>{children}</Auth.Provider>;
 }
 export const useAccount = () => useContext(Auth);

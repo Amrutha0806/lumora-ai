@@ -12,7 +12,9 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LumoraProvider } from "../lib/lumora-store";
-import { AccountProvider, useAccount } from "../lib/account-auth";
+import { AccountProvider } from "../lib/account-auth";
+import { getAuthUser } from "../lib/auth.functions";
+import { accountRequired } from "../lib/supabase-config";
 
 function NotFoundComponent() {
   return (
@@ -75,6 +77,8 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: async () => ({ authUser: accountRequired ? await getAuthUser() : null }),
+  headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -127,7 +131,7 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
+  const { queryClient, authUser } = Route.useRouteContext();
   useEffect(() => {
     const capture = (event: Event) => {
       event.preventDefault();
@@ -152,26 +156,11 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AccountProvider>
-        <AccountScopedApp />
+      <AccountProvider user={authUser}>
+        <LumoraProvider key={authUser?.id ?? "guest"} userId={authUser?.id}>
+          <Outlet />
+        </LumoraProvider>
       </AccountProvider>
     </QueryClientProvider>
-  );
-}
-
-function AccountScopedApp() {
-  const { user, loading } = useAccount();
-  if (loading)
-    return (
-      <main className="min-h-dvh grid place-items-center">
-        <p role="status" className="text-sm text-muted-foreground">
-          Opening your Lumora space…
-        </p>
-      </main>
-    );
-  return (
-    <LumoraProvider key={user?.id ?? "guest"} userId={user?.id}>
-      <Outlet />
-    </LumoraProvider>
   );
 }
