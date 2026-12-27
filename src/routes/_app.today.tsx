@@ -25,6 +25,8 @@ function Today() {
   const navigate = useNavigate();
   const done = prefs.completedToday;
   const [blooms, setBlooms] = useState(TODAY_BLOOMS);
+  const recommended = blooms.slice(0, 2);
+  const exploreMore = blooms.slice(2);
   const total = blooms.length;
   const progress = Math.round((done / total) * 100);
   const readMins = Math.max(3, total * 1); // rough estimate
@@ -42,8 +44,23 @@ useEffect(() => {
 
       const news = await getTodayNews();
 
-      const generatedBlooms =
-        news.map(createBloomFromNews);
+      const generatedBlooms = news.map((article) =>
+    createBloomFromNews(article, prefs.interests)
+);
+
+generatedBlooms.sort((a, b) => {
+    const scoreA =
+        prefs.interests[
+            a.category.toLowerCase() as keyof typeof prefs.interests
+        ] ?? 0;
+
+    const scoreB =
+        prefs.interests[
+            b.category.toLowerCase() as keyof typeof prefs.interests
+        ] ?? 0;
+
+    return scoreB - scoreA;
+});
 
       setBlooms(generatedBlooms);
 
@@ -58,7 +75,7 @@ useEffect(() => {
 
   loadNews();
 
-}, []);
+}, [prefs.interests]);
 
   return (
     <div className="px-5 pt-6 pb-8 max-w-md mx-auto">
@@ -102,7 +119,7 @@ useEffect(() => {
       {/* category preview chips */}
       <div className="mb-3 text-sm font-semibold text-muted-foreground">A peek at today</div>
       <div className="space-y-2.5">
-        {blooms.map((b, i) => (
+        {recommended.map((b, i) => (
           <Link key={b.id} to="/bloom" search={{ start: i }} className="glass rounded-2xl p-3.5 flex items-center gap-3 active:scale-[0.99] transition">
             <div className={cn("h-11 w-11 rounded-2xl grid place-items-center text-xl grad-primary text-primary-foreground shrink-0")}>{b.emoji}</div>
             <div className="min-w-0 flex-1">
