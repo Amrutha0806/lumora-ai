@@ -34,6 +34,13 @@ Set the keys only in your local `.env`, or in the host's **server** environment:
 - Career and purpose choices gently influence recommendations independently of earned garden points. Telugu can be selected as a comfort language; unsupported news-provider languages fall back to English.
 - Chat, memes and Deep Blooms share the same best-effort instance quota. The server uses validated structured responses and explicit local fallbacks.
 
+## Phase 3A: phone installation and safe public demo
+
+- Web app manifest and two home-screen icons converted from the existing Lumi artwork; standalone display mode and a Settings install control with a browser-menu alternative.
+- The production service worker caches only the offline notice and icon. It never caches private settings, personalized HTML, news, or AI results.
+- Public production builds intentionally serve sample news and source-only/local fallbacks, even if provider environment variables are present. Live provider access remains available for development. Do not expose a development server publicly with live credentials. Phase 3B must replace this build-time guard with authenticated, durable quota-protected provider endpoints before live deployment.
+- The preferred notification time remains stored only; Settings explicitly says background notifications are not enabled.
+
 ## Verification
 
 ```bash
@@ -46,5 +53,5 @@ Tests use mocked providers and no paid traffic. Browser/device walkthrough: comp
 
 ## Deployment status / limitations
 
-This is a development baseline, not a production launch. Build requires a host that runs TanStack Start's server code (not static-only hosting). Before public live deployment, add authentication, database sync, trusted server-side article lookup, a durable shared rate limiter, and provider spend/quota controls. Current best-effort in-memory request limits are per runtime instance, not abuse-proof. Keep live credentials out of public demo deployments until these controls exist. No paid subscription was added.
+This is a development baseline, not a production launch. Build requires a host that runs TanStack Start's server code (not static-only hosting). Before public live deployment (the production build currently blocks live provider calls), add authentication, database sync, trusted server-side article lookup, a durable shared rate limiter, and provider spend/quota controls. Current best-effort in-memory request limits are per runtime instance, not abuse-proof. Keep live credentials out of public demo deployments until these controls exist. No paid subscription was added.
 GNews coverage and freshness depend on the provider/plan. Classification and deduplication are heuristic; no guarantee of balanced sources or perfect topic detection. For unsupported provider languages the feed uses English; Gemini receives the comfort-language preference. Regional detection needs permission, HTTPS and the third-party lookup; regional coverage depends on provider data. Notification time is stored, not scheduled. Account sign-in, durable cloud storage, full language translation, polished custom plant artwork, and deployment are future work. Live-provider and phone verification are still pending. Demo articles are illustrative, not verified current headlines.

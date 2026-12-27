@@ -7,6 +7,7 @@ import {
   type NotifyTime,
 } from "@/lib/lumora-store";
 import { Lumi } from "@/components/Lumi";
+import { InstallLumora } from "@/components/InstallLumora";
 import { RegionDetector } from "@/components/RegionDetector";
 import { cn } from "@/lib/utils";
 
@@ -81,6 +82,10 @@ function Me() {
           <p className="text-sm text-muted-foreground">Shape how Lumi shows up.</p>
         </div>
       </div>
+
+      <Section title="Install on your phone">
+        <InstallLumora />
+      </Section>
 
       <Section title="Color palette">
         <div className="grid grid-cols-2 gap-2.5">
@@ -192,6 +197,10 @@ function Me() {
       </Section>
 
       <Section title="Daily bloom time">
+        <p className="text-xs text-muted-foreground mb-2">
+          Your preferred reminder time is saved on this device. Background notifications are not
+          enabled yet.
+        </p>
         <div className="flex flex-wrap gap-2">
           {NOTIFY.map((n) => (
             <Pill key={n} active={prefs.notifyTime === n} onClick={() => update({ notifyTime: n })}>
