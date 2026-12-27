@@ -2,6 +2,7 @@ import process from "node:process";
 import { z } from "zod";
 import type { NewsArticle } from "../../types/news";
 import { classifyNews, deduplicateNews } from "../news-ranking.ts";
+import { regionSearchTerms } from "../lumi-intelligence.ts";
 
 const Article = z.object({
   title: z.string().min(1),
@@ -21,6 +22,7 @@ const languages: Record<string, string> = {
   Japanese: "ja",
   Portuguese: "pt",
   Chinese: "zh",
+  Mandarin: "zh",
   Arabic: "ar",
   Russian: "ru",
   Italian: "it",
@@ -83,7 +85,8 @@ export async function getNews({ language, region }: { language: string; region?:
     ?.trim()
     .replace(/[^\p{L}\p{N}\s,.-]/gu, "")
     .slice(0, 80);
-  const key = JSON.stringify([lang, normalized || ""]);
+  const terms = regionSearchTerms(normalized || "");
+  const key = JSON.stringify([lang, terms]);
   const cached = cache.get(key);
   if (cached && cached.expires > Date.now()) return cached.promise;
   const promise = (async () => {
@@ -96,12 +99,24 @@ export async function getNews({ language, region }: { language: string; region?:
       fetchFeed({ endpoint: "top-headlines", category: "general", lang }),
       fetchFeed({ endpoint: "top-headlines", category: "science", lang }),
     ];
-    if (normalized)
-      requests.push(fetchFeed({ endpoint: "search", q: '"' + normalized + '"', lang }, true));
+    if (terms.length)
+      requests.push(
+        fetchFeed(
+          { endpoint: "search", q: terms.map((t) => '"' + t + '"').join(" OR "), lang },
+          true,
+        ),
+      );
     const results = await Promise.allSettled(requests);
-    const articles = deduplicateNews(
-      results.flatMap((r) => (r.status === "fulfilled" ? r.value : [])),
-    );
+    const matchingLocal = (a: NewsArticle) =>
+      terms.some((term) =>
+        (a.title + " " + a.description + " " + (a.content ?? ""))
+          .toLocaleLowerCase()
+          .includes(term.toLocaleLowerCase()),
+      );
+    const feeds = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    const local = feeds.filter((a) => a.category === "local" && matchingLocal(a));
+    // Prefer a verified regional match to its duplicate in general headlines.
+    const articles = deduplicateNews([...local, ...feeds.filter((a) => a.category !== "local")]);
     if (!articles.length) throw new Error("No current news available");
     return articles;
   })();

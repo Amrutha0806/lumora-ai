@@ -6,6 +6,7 @@ import { useLumora } from "@/lib/lumora-store";
 import { Lumi } from "@/components/Lumi";
 import { cn } from "@/lib/utils";
 import { generateDeepBloom } from "@/services/geminiService";
+import { generateMeme } from "@/lib/api/gemini.functions";
 import { fallbackDeep, type DeepBloom, type DeepRequest } from "@/lib/deep-bloom";
 import { z } from "zod";
 
@@ -187,6 +188,29 @@ function BloomCard({
   // sensitive guard: never fun
   const effectiveStyle = style === "fun" && bloom.sensitive ? "classic" : style;
   const explanation = bloom.explanations[effectiveStyle];
+  const { prefs } = useLumora();
+  const wantsMeme = effectiveStyle === "fun" && !!bloom.article;
+  const meme = useQuery({
+    queryKey: ["meme-bloom", bloom.id, prefs.primaryLanguage],
+    queryFn: () =>
+      generateMeme({
+        data: {
+          title: bloom.title.slice(0, 400),
+          description: bloom.short.slice(0, 1800),
+          category: bloom.category,
+          language: prefs.primaryLanguage,
+          sensitive: !!bloom.sensitive,
+        },
+      }),
+    enabled: wantsMeme,
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const captions =
+    wantsMeme && meme.data?.status === "ai" && meme.data.meme.kind === "meme"
+      ? meme.data.meme
+      : undefined;
 
   return (
     <div className="glass rounded-3xl p-6 shadow-soft animate-breathe">
@@ -198,7 +222,28 @@ function BloomCard({
       </div>
       <h2 className="text-2xl font-semibold leading-snug mb-3">{bloom.title}</h2>
 
-      {effectiveStyle === "fun" && !bloom.article ? (
+      {captions ? (
+        <div
+          className="rounded-2xl overflow-hidden border border-gold/40 mb-4"
+          aria-label="AI-generated news meme"
+        >
+          <div className="bg-foreground/5 p-4 text-center">
+            <div className="text-[11px] uppercase tracking-widest text-muted-foreground mb-2">
+              Lumi's meme ✨
+            </div>
+            <p className="font-semibold text-lg leading-tight">{captions.top}</p>
+          </div>
+          <div className="grad-primary flex flex-col items-center py-5 px-4 text-primary-foreground">
+            <span className="text-5xl mb-3" aria-hidden="true">
+              {bloom.emoji}
+            </span>
+            <p className="font-semibold text-center text-lg leading-snug">{captions.bottom}</p>
+          </div>
+          <div className="p-3 text-xs text-muted-foreground">
+            AI-generated captions · check the original source.
+          </div>
+        </div>
+      ) : effectiveStyle === "fun" && !bloom.article ? (
         <div className="rounded-2xl bg-gold/15 border border-gold/30 p-4 mb-4">
           <div className="text-xs uppercase tracking-wider text-muted-foreground mb-1.5">
             ✨ Lumi's Spark
@@ -206,7 +251,24 @@ function BloomCard({
           <p className="text-[15px] leading-relaxed">{explanation}</p>
         </div>
       ) : (
-        <p className="text-[15px] leading-relaxed mb-4">{explanation}</p>
+        <div className="mb-4">
+          <p className="text-[15px] leading-relaxed">{explanation}</p>
+          {wantsMeme && meme.isPending && (
+            <p role="status" className="mt-2 text-xs text-muted-foreground">
+              Lumi is preparing a meme…
+            </p>
+          )}
+          {wantsMeme && !meme.isPending && (meme.isError || meme.data?.status === "fallback") && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Meme unavailable · original summary shown.
+            </p>
+          )}
+          {wantsMeme && meme.data?.status === "ai" && meme.data.meme.kind === "plain" && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Lumi chose a factual summary for this story.
+            </p>
+          )}
+        </div>
       )}
 
       {bloom.article ? (

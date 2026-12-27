@@ -12,6 +12,7 @@ import { TODAY_BLOOMS, type Bloom } from "./blooms";
 import { createBloomFromNews } from "../services/aiService";
 import { getTodayNews } from "../services/newsService";
 import { dailyDeck, rankBlooms } from "./news-ranking";
+import { recommendationScores } from "./lumi-intelligence";
 import {
   EMPTY_INTERESTS,
   localDay,
@@ -153,17 +154,21 @@ export function LumoraProvider({ children }: { children: ReactNode }) {
       : query.data?.length
         ? "live"
         : "demo";
+  const scores = useMemo(
+    () => recommendationScores(prefs),
+    [prefs.interests, prefs.purpose, prefs.careerField],
+  );
   const allBlooms = useMemo(
     () =>
       rankBlooms(
         query.data?.length
           ? query.data.map((a) => createBloomFromNews(a, prefs.interests))
           : TODAY_BLOOMS,
-        prefs.interests,
+        scores,
       ),
-    [query.data, prefs.interests],
+    [query.data, prefs.interests, scores],
   );
-  const blooms = useMemo(() => dailyDeck(allBlooms, prefs.interests), [allBlooms, prefs.interests]);
+  const blooms = useMemo(() => dailyDeck(allBlooms, scores), [allBlooms, scores]);
   const saved = useMemo(
     () =>
       prefs.savedBlooms.flatMap((id) => {

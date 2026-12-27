@@ -179,3 +179,167 @@ test("GNews adapter normalizes URLs, deduplicates feed overlap, and caches respo
   await getNews({ language: "English", region: "Test City" });
   assert.equal(mock.mock.callCount(), 4);
 });
+
+test("story evidence distinguishes saved stories and daily discoveries; declared goal is separate from points", async () => {
+  const { storyContext, recommendationScores, ChatRequestSchema } =
+    await import("../src/lib/lumi-intelligence.ts");
+  const articles = ["now", "saved"].map((id) => createBloomFromNews(article(id)));
+  const stories = storyContext(articles, new Set(["now"]));
+  assert.deepEqual(
+    stories.map((s) => s.scope),
+    ["daily", "saved"],
+  );
+  const p = { interests: { ...EMPTY_INTERESTS }, purpose: "career", careerField: "AI engineering" };
+  const ranked = recommendationScores(p);
+  assert.equal(ranked.ai, 5);
+  assert.equal(ranked.career, 4);
+  assert.deepEqual(p.interests, EMPTY_INTERESTS);
+  assert.equal(ChatRequestSchema.safeParse({ messages: [] }).success, false);
+});
+
+test("region processing retains locality, not street address; city and state are search terms", async () => {
+  const { localRegionFromResponse, regionSearchTerms } =
+    await import("../src/lib/lumi-intelligence.ts");
+  assert.equal(
+    localRegionFromResponse({
+      city: "Hyderabad",
+      principalSubdivision: "Telangana",
+      countryName: "India",
+      street: "Private address",
+    }),
+    "Hyderabad, Telangana, India",
+  );
+  assert.deepEqual(regionSearchTerms("Hyderabad, Telangana, India"), ["Hyderabad", "Telangana"]);
+  assert.deepEqual(regionSearchTerms("India"), ["India"]);
+});
+
+test("chat uses latest turn and supplied refs, does not cache history, and handles invalid responses", async (t) => {
+  const { generateChatServer } = await import("../src/lib/api/gemini.server.ts");
+  const previous = process.env.GEMINI_API_KEY;
+  t.after(() => {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous;
+  });
+  process.env.GEMINI_API_KEY = "test";
+  const input = {
+    messages: [
+      { role: "user", text: "What happened?" },
+      { role: "assistant", text: "A model was announced." },
+      { role: "user", text: "Tell me why." },
+    ],
+    stories: [
+      {
+        ref: 1,
+        title: "A model",
+        description: "Reported facts",
+        source: "Test",
+        date: today,
+        category: "AI",
+        scope: "daily",
+      },
+    ],
+    style: "classic",
+    language: "English",
+    interests: ["ai"],
+    perspective: false,
+    savedTopics: [],
+  };
+  const mock = t.mock.method(globalThis, "fetch", async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    const sent = JSON.parse(body.contents[0].parts[0].text);
+    assert.equal(sent.messages.at(-1).text, "Tell me why.");
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                { text: JSON.stringify({ reply: "From the report.", references: [1, 2, 1] }) },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+  });
+  assert.deepEqual(await generateChatServer(input), {
+    status: "ai",
+    chat: { reply: "From the report.", references: [1] },
+  });
+  await generateChatServer(input);
+  assert.equal(mock.mock.callCount(), 2);
+  mock.mock.mockImplementation(
+    async () =>
+      new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "invalid" }] } }] })),
+  );
+  assert.deepEqual(await generateChatServer(input), { status: "fallback", reason: "unavailable" });
+});
+
+test("meme safety avoids provider for sensitive stories; validates and caches original captions", async (t) => {
+  const { generateMemeServer } = await import("../src/lib/api/gemini.server.ts");
+  const previous = process.env.GEMINI_API_KEY;
+  t.after(() => {
+    if (previous === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = previous;
+  });
+  process.env.GEMINI_API_KEY = "test";
+  const input = {
+    title: "New telescope photographs distant planet",
+    description: "A new photograph was released.",
+    category: "Science",
+    language: "English",
+    sensitive: false,
+  };
+  const mock = t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      kind: "meme",
+                      top: "New telescope photo",
+                      bottom: "Space just got a new portrait.",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      ),
+  );
+  assert.deepEqual(await generateMemeServer({ ...input, title: "Fatal earthquake" }), {
+    status: "ai",
+    meme: { kind: "plain" },
+  });
+  assert.equal(mock.mock.callCount(), 0);
+  const result = await generateMemeServer(input);
+  assert.equal(result.status, "ai");
+  assert.equal(result.meme.kind, "meme");
+  await generateMemeServer(input);
+  assert.equal(mock.mock.callCount(), 1);
+  mock.mock.mockImplementation(
+    async () =>
+      new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: JSON.stringify({ kind: "meme", top: "Missing bottom" }) }],
+              },
+            },
+          ],
+        }),
+      ),
+  );
+  assert.deepEqual(await generateMemeServer({ ...input, title: "Different telescope" }), {
+    status: "fallback",
+    reason: "unavailable",
+  });
+});

@@ -26,7 +26,13 @@ Set the keys only in your local `.env`, or in the host's **server** environment:
 - Learn More calls Gemini on the server, with structured validation, preferences, evidence-limited prompt, opt-in perspective section, typewriter display, instant-read option and labelled source-only fallback.
 - Local-device saved article snapshots and once-per-day engagement (+1 open, +3 read, +10 save; unsaving removes +10). Independent topic plant growth; points represent engagement, not knowledge mastery.
 - Existing Lumi asset, themes, onboarding, navigation and soft animation retained.
-- Chat tab is explicitly a preview with a current-deck summary rather than invented answers.
+## Phase 2: Lumi intelligence
+
+- Multi-turn Gemini chat uses recent messages, chosen learning style, language, career focus and source-backed daily/saved stories; returned source numbers are validated. Chat history is not persisted by Lumora. Provider processing still applies; avoid private information.
+- Optional Fun-mode original text meme captions for suitable live stories; sensitive stories remain factual. Original headline and publisher link stay visible. No external meme images or image API required.
+- Optional explicit browser location detection with BigDataCloud reverse geocoding; coordinates and device IP are sent to that provider only after the user requests detection. Lumora stores only a region label; manual entry and global-only modes remain available. Regional search matches city/state terms and prefers regional matches when deduplicating.
+- Career and purpose choices gently influence recommendations independently of earned garden points. Telugu can be selected as a comfort language; unsupported news-provider languages fall back to English.
+- Chat, memes and Deep Blooms share the same best-effort instance quota. The server uses validated structured responses and explicit local fallbacks.
 
 ## Verification
 
@@ -36,9 +42,9 @@ npm run typecheck
 npm run build
 ```
 
-Tests use mocked providers and no paid traffic. Browser/device walkthrough: complete onboarding; read Today cards; select a topic in Explore and check exact card and counter; save, refresh, open saved, unsave; check garden scores; test a new day; choose Learn More, skip animation, test perspective off; verify source link, live provider success and graceful errors using your own keys.
+Tests use mocked providers and no paid traffic. Browser/device walkthrough: complete onboarding; read Today cards; select a topic in Explore and check exact card and counter; save, refresh, open saved, unsave; check garden scores; test a new day; choose Learn More, skip animation, test perspective off; verify source link, live provider success and graceful errors using your own keys. Phase 2: ask a follow-up question in Lumi, open an actual cited source, test missing keys, choose Fun and open suitable/sensitive stories, deny then allow location permission, edit detected region manually, change language and career preferences.
 
 ## Deployment status / limitations
 
 This is a development baseline, not a production launch. Build requires a host that runs TanStack Start's server code (not static-only hosting). Before public live deployment, add authentication, database sync, trusted server-side article lookup, a durable shared rate limiter, and provider spend/quota controls. Current best-effort in-memory request limits are per runtime instance, not abuse-proof. Keep live credentials out of public demo deployments until these controls exist. No paid subscription was added.
-GNews coverage and freshness depend on the provider/plan. Classification and deduplication are heuristic; no guarantee of balanced sources or perfect topic detection. For unsupported provider languages the feed uses English; Gemini receives the comfort-language preference. Regional news uses an entered region only; automatic location detection is not implemented. Notification time is stored, not scheduled. Live meme-style news, conversational Lumi, account sign-in, durable cloud storage, full language translation, polished custom plant artwork, and deployment are future work. Demo articles are illustrative, not verified current headlines.
+GNews coverage and freshness depend on the provider/plan. Classification and deduplication are heuristic; no guarantee of balanced sources or perfect topic detection. For unsupported provider languages the feed uses English; Gemini receives the comfort-language preference. Regional detection needs permission, HTTPS and the third-party lookup; regional coverage depends on provider data. Notification time is stored, not scheduled. Account sign-in, durable cloud storage, full language translation, polished custom plant artwork, and deployment are future work. Live-provider and phone verification are still pending. Demo articles are illustrative, not verified current headlines.

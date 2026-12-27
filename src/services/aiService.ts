@@ -1,5 +1,6 @@
 import type { NewsArticle } from "../types/news";
 import type { Bloom, BloomCategory } from "../lib/blooms";
+import { sensitiveStory } from "../lib/lumi-intelligence.ts";
 
 const categories: Record<NewsArticle["category"], BloomCategory> = {
   ai: "AI",
@@ -39,10 +40,7 @@ export function createBloomFromNews(
     why: whyPicked(category, interests),
     emoji: emojis[article.category],
     article,
-    sensitive:
-      /\b(death|deaths|dead|war|disaster|tragedy|killed|earthquake|injur\w*|attack|abuse|victims?|violence|shooting|flood|fatal)\b/i.test(
-        article.title + " " + article.description,
-      ),
+    sensitive: sensitiveStory(article.title + " " + article.description),
     explanations: {
       classic: article.description,
       fun: article.description,

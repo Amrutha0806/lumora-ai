@@ -1,7 +1,15 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Lumi, Sparkles } from "@/components/Lumi";
-import { useLumora, type Palette, type Purpose, type LearningStyle, type LocationMode, type NotifyTime } from "@/lib/lumora-store";
+import { RegionDetector } from "@/components/RegionDetector";
+import {
+  useLumora,
+  type Palette,
+  type Purpose,
+  type LearningStyle,
+  type LocationMode,
+  type NotifyTime,
+} from "@/lib/lumora-store";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/onboarding")({
@@ -9,10 +17,30 @@ export const Route = createFileRoute("/onboarding")({
 });
 
 const PALETTES: { id: Palette; name: string; desc: string; swatches: string[] }[] = [
-  { id: "sakura", name: "Sakura Morning", desc: "cream · rose · lavender · gold", swatches: ["#fdf4ee", "#f5c6cf", "#c9a7e0", "#e8c275"] },
-  { id: "ocean", name: "Calm Ocean", desc: "blue · mint · white · navy", swatches: ["#eaf3fb", "#b6e3da", "#86b3d9", "#1f3a68"] },
-  { id: "cosmic", name: "Cosmic Night", desc: "purple · black · blue · silver", swatches: ["#3a2c5e", "#15102b", "#5c6bc0", "#c9c9d6"] },
-  { id: "nature", name: "Nature Bloom", desc: "green · cream · soft brown", swatches: ["#e8efe1", "#a8c79a", "#c2b08a", "#6e5a3a"] },
+  {
+    id: "sakura",
+    name: "Sakura Morning",
+    desc: "cream · rose · lavender · gold",
+    swatches: ["#fdf4ee", "#f5c6cf", "#c9a7e0", "#e8c275"],
+  },
+  {
+    id: "ocean",
+    name: "Calm Ocean",
+    desc: "blue · mint · white · navy",
+    swatches: ["#eaf3fb", "#b6e3da", "#86b3d9", "#1f3a68"],
+  },
+  {
+    id: "cosmic",
+    name: "Cosmic Night",
+    desc: "purple · black · blue · silver",
+    swatches: ["#3a2c5e", "#15102b", "#5c6bc0", "#c9c9d6"],
+  },
+  {
+    id: "nature",
+    name: "Nature Bloom",
+    desc: "green · cream · soft brown",
+    swatches: ["#e8efe1", "#a8c79a", "#c2b08a", "#6e5a3a"],
+  },
 ];
 
 const PURPOSES: { id: Purpose; label: string; emoji: string }[] = [
@@ -23,8 +51,24 @@ const PURPOSES: { id: Purpose; label: string; emoji: string }[] = [
   { id: "exploring", label: "Just exploring", emoji: "✨" },
 ];
 
-const CAREER_FIELDS = ["Artificial Intelligence", "Data & Analytics", "Software Development", "Business", "Finance", "Design", "Marketing", "Healthcare", "Still figuring out"];
-const CAREER_HELP = ["Industry trends", "Skills to learn", "Tools becoming popular", "Project ideas", "Opportunities"];
+const CAREER_FIELDS = [
+  "Artificial Intelligence",
+  "Data & Analytics",
+  "Software Development",
+  "Business",
+  "Finance",
+  "Design",
+  "Marketing",
+  "Healthcare",
+  "Still figuring out",
+];
+const CAREER_HELP = [
+  "Industry trends",
+  "Skills to learn",
+  "Tools becoming popular",
+  "Project ideas",
+  "Opportunities",
+];
 
 const STYLES: { id: LearningStyle; emoji: string; name: string; desc: string }[] = [
   { id: "classic", emoji: "☕", name: "Classic", desc: "Clean summaries and explanations" },
@@ -46,7 +90,18 @@ const NOTIFY: { id: NotifyTime; label: string; hint: string }[] = [
   { id: "custom", label: "Custom time", hint: "pick one" },
 ];
 
-const LANGUAGES = ["English", "Hindi", "Spanish", "French", "Mandarin", "Arabic", "Portuguese", "German", "Japanese"];
+const LANGUAGES = [
+  "English",
+  "Hindi",
+  "Telugu",
+  "Spanish",
+  "French",
+  "Mandarin",
+  "Arabic",
+  "Portuguese",
+  "German",
+  "Japanese",
+];
 
 function Onboarding() {
   const { update } = useLumora();
@@ -103,13 +158,46 @@ function Onboarding() {
     if (step === 0) return <StepWelcome onNext={next} />;
     if (step === 1) return <StepPalette palette={palette} onPick={applyPalette} />;
     if (step === 2) return <StepPurpose value={purpose} onPick={setPurpose} />;
-    if (careerSubstep) return <StepCareer field={careerField} setField={setCareerField} help={careerHelp} setHelp={setCareerHelp} />;
+    if (careerSubstep)
+      return (
+        <StepCareer
+          field={careerField}
+          setField={setCareerField}
+          help={careerHelp}
+          setHelp={setCareerHelp}
+        />
+      );
     const offset = purpose === "career" ? 1 : 0;
     if (step === 3 + offset) return <StepStyle value={style} onPick={setStyle} />;
-    if (step === 4 + offset) return <StepPerspective value={perspective} onChange={setPerspective} />;
-    if (step === 5 + offset) return <StepLanguage primary={primary} setPrimary={setPrimary} comfort={comfort} setComfort={setComfort} />;
-    if (step === 6 + offset) return <StepLocation value={location} onPick={setLocation} label={locationLabel} setLabel={setLocationLabel} />;
-    if (step === 7 + offset) return <StepNotify value={notify} onPick={setNotify} customTime={customTime} setCustomTime={setCustomTime} />;
+    if (step === 4 + offset)
+      return <StepPerspective value={perspective} onChange={setPerspective} />;
+    if (step === 5 + offset)
+      return (
+        <StepLanguage
+          primary={primary}
+          setPrimary={setPrimary}
+          comfort={comfort}
+          setComfort={setComfort}
+        />
+      );
+    if (step === 6 + offset)
+      return (
+        <StepLocation
+          value={location}
+          onPick={setLocation}
+          label={locationLabel}
+          setLabel={setLocationLabel}
+        />
+      );
+    if (step === 7 + offset)
+      return (
+        <StepNotify
+          value={notify}
+          onPick={setNotify}
+          customTime={customTime}
+          setCustomTime={setCustomTime}
+        />
+      );
     return null;
   })();
 
@@ -143,17 +231,24 @@ function Onboarding() {
               Back
             </button>
           )}
-          {step > 0 && (
-            isLast ? (
-              <button onClick={finish} disabled={!canAdvance} className="flex-1 grad-primary text-primary-foreground rounded-2xl py-3.5 font-semibold shadow-soft disabled:opacity-50">
+          {step > 0 &&
+            (isLast ? (
+              <button
+                onClick={finish}
+                disabled={!canAdvance}
+                className="flex-1 grad-primary text-primary-foreground rounded-2xl py-3.5 font-semibold shadow-soft disabled:opacity-50"
+              >
                 Enter Lumora ✨
               </button>
             ) : (
-              <button onClick={next} disabled={!canAdvance} className="flex-1 grad-primary text-primary-foreground rounded-2xl py-3.5 font-semibold shadow-soft disabled:opacity-50">
+              <button
+                onClick={next}
+                disabled={!canAdvance}
+                className="flex-1 grad-primary text-primary-foreground rounded-2xl py-3.5 font-semibold shadow-soft disabled:opacity-50"
+              >
                 Continue
               </button>
-            )
-          )}
+            ))}
         </div>
       </div>
     </div>
@@ -167,12 +262,19 @@ function StepWelcome({ onNext }: { onNext: () => void }) {
     <div className="flex-1 flex flex-col items-center justify-center text-center gap-6">
       <Lumi size={160} mood="happy" />
       <div className="space-y-3">
-        <h1 className="text-3xl font-semibold">Hi, I'm Lumi <Sparkles /></h1>
+        <h1 className="text-3xl font-semibold">
+          Hi, I'm Lumi <Sparkles />
+        </h1>
         <p className="text-muted-foreground leading-relaxed px-4">
-          Your little guide through the world's knowledge.<br />Let's create your personal learning space.
+          Your little guide through the world's knowledge.
+          <br />
+          Let's create your personal learning space.
         </p>
       </div>
-      <button onClick={onNext} className="grad-primary text-primary-foreground rounded-2xl px-8 py-3.5 font-semibold shadow-soft mt-4">
+      <button
+        onClick={onNext}
+        className="grad-primary text-primary-foreground rounded-2xl px-8 py-3.5 font-semibold shadow-soft mt-4"
+      >
         Begin ✨
       </button>
     </div>
@@ -191,7 +293,10 @@ function StepHeader({ title, hint }: { title: string; hint?: string }) {
 function StepPalette({ palette, onPick }: { palette: Palette; onPick: (p: Palette) => void }) {
   return (
     <div>
-      <StepHeader title="Pick your Lumora vibe ✨" hint="You can change this anytime in your profile." />
+      <StepHeader
+        title="Pick your Lumora vibe ✨"
+        hint="You can change this anytime in your profile."
+      />
       <div className="grid grid-cols-1 gap-3">
         {PALETTES.map((p) => {
           const active = palette === p.id;
@@ -213,7 +318,11 @@ function StepPalette({ palette, onPick }: { palette: Palette; onPick: (p: Palett
               </div>
               <div className="flex gap-2">
                 {p.swatches.map((c) => (
-                  <div key={c} className="h-10 flex-1 rounded-xl shadow-inner" style={{ background: c }} />
+                  <div
+                    key={c}
+                    className="h-10 flex-1 rounded-xl shadow-inner"
+                    style={{ background: c }}
+                  />
                 ))}
               </div>
             </button>
@@ -251,7 +360,17 @@ function StepPurpose({ value, onPick }: { value: Purpose | null; onPick: (p: Pur
   );
 }
 
-function StepCareer({ field, setField, help, setHelp }: { field?: string; setField: (s: string) => void; help?: string; setHelp: (s: string) => void }) {
+function StepCareer({
+  field,
+  setField,
+  help,
+  setHelp,
+}: {
+  field?: string;
+  setField: (s: string) => void;
+  help?: string;
+  setHelp: (s: string) => void;
+}) {
   return (
     <div>
       <div className="flex items-center gap-3 mb-5">
@@ -267,8 +386,14 @@ function StepCareer({ field, setField, help, setHelp }: { field?: string; setFie
           <div className="text-sm font-medium mb-2">What field interests you?</div>
           <div className="flex flex-wrap gap-2">
             {CAREER_FIELDS.map((f) => (
-              <button key={f} onClick={() => setField(f)}
-                className={cn("px-3 py-2 rounded-full text-sm glass", field === f && "grad-primary text-primary-foreground border-transparent")}>
+              <button
+                key={f}
+                onClick={() => setField(f)}
+                className={cn(
+                  "px-3 py-2 rounded-full text-sm glass",
+                  field === f && "grad-primary text-primary-foreground border-transparent",
+                )}
+              >
                 {f}
               </button>
             ))}
@@ -278,8 +403,14 @@ function StepCareer({ field, setField, help, setHelp }: { field?: string; setFie
           <div className="text-sm font-medium mb-2">What should Lumi help with?</div>
           <div className="flex flex-wrap gap-2">
             {CAREER_HELP.map((f) => (
-              <button key={f} onClick={() => setHelp(f)}
-                className={cn("px-3 py-2 rounded-full text-sm glass", help === f && "grad-primary text-primary-foreground border-transparent")}>
+              <button
+                key={f}
+                onClick={() => setHelp(f)}
+                className={cn(
+                  "px-3 py-2 rounded-full text-sm glass",
+                  help === f && "grad-primary text-primary-foreground border-transparent",
+                )}
+              >
                 {f}
               </button>
             ))}
@@ -290,7 +421,13 @@ function StepCareer({ field, setField, help, setHelp }: { field?: string; setFie
   );
 }
 
-function StepStyle({ value, onPick }: { value: LearningStyle; onPick: (s: LearningStyle) => void }) {
+function StepStyle({
+  value,
+  onPick,
+}: {
+  value: LearningStyle;
+  onPick: (s: LearningStyle) => void;
+}) {
   return (
     <div>
       <StepHeader title="How does your mind like learning?" hint="The same story, your way." />
@@ -298,8 +435,14 @@ function StepStyle({ value, onPick }: { value: LearningStyle; onPick: (s: Learni
         {STYLES.map((s) => {
           const active = value === s.id;
           return (
-            <button key={s.id} onClick={() => onPick(s.id)}
-              className={cn("glass rounded-2xl p-4 text-left transition-all", active && "ring-2 ring-primary scale-[1.01] bg-primary/10 shadow-glow")}>
+            <button
+              key={s.id}
+              onClick={() => onPick(s.id)}
+              className={cn(
+                "glass rounded-2xl p-4 text-left transition-all",
+                active && "ring-2 ring-primary scale-[1.01] bg-primary/10 shadow-glow",
+              )}
+            >
               <div className="flex items-center gap-3">
                 <span className="text-2xl">{s.emoji}</span>
                 <div className="flex-1">
@@ -319,16 +462,31 @@ function StepStyle({ value, onPick }: { value: LearningStyle; onPick: (s: Learni
 function StepPerspective({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
   return (
     <div>
-      <StepHeader title="Would you like different viewpoints?" hint="Helps you see issues from multiple angles." />
+      <StepHeader
+        title="Would you like different viewpoints?"
+        hint="Helps you see issues from multiple angles."
+      />
       <div className="glass rounded-2xl p-5 mb-4">
         <div className="flex items-center justify-between mb-3">
           <div>
             <div className="font-semibold">Perspective Mode</div>
-            <div className="text-xs text-muted-foreground">{value ? "On — balanced views" : "Off — simple factual"}</div>
+            <div className="text-xs text-muted-foreground">
+              {value ? "On — balanced views" : "Off — simple factual"}
+            </div>
           </div>
-          <button onClick={() => onChange(!value)}
-            className={cn("relative w-14 h-8 rounded-full transition-colors", value ? "bg-primary" : "bg-foreground/15")}>
-            <span className={cn("absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all", value ? "left-7" : "left-1")} />
+          <button
+            onClick={() => onChange(!value)}
+            className={cn(
+              "relative w-14 h-8 rounded-full transition-colors",
+              value ? "bg-primary" : "bg-foreground/15",
+            )}
+          >
+            <span
+              className={cn(
+                "absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all",
+                value ? "left-7" : "left-1",
+              )}
+            />
           </button>
         </div>
         <p className="text-sm text-muted-foreground leading-relaxed">
@@ -342,17 +500,36 @@ function StepPerspective({ value, onChange }: { value: boolean; onChange: (v: bo
   );
 }
 
-function StepLanguage({ primary, setPrimary, comfort, setComfort }: { primary: string; setPrimary: (s: string) => void; comfort: string; setComfort: (s: string) => void }) {
+function StepLanguage({
+  primary,
+  setPrimary,
+  comfort,
+  setComfort,
+}: {
+  primary: string;
+  setPrimary: (s: string) => void;
+  comfort: string;
+  setComfort: (s: string) => void;
+}) {
   return (
     <div>
-      <StepHeader title="Your languages" hint="Read in one, get tough ideas explained in another." />
+      <StepHeader
+        title="Your languages"
+        hint="Read in one, get tough ideas explained in another."
+      />
       <div className="space-y-5">
         <div>
           <div className="text-sm font-medium mb-2">Primary language</div>
           <div className="flex flex-wrap gap-2">
             {LANGUAGES.map((l) => (
-              <button key={l} onClick={() => setPrimary(l)}
-                className={cn("px-3 py-2 rounded-full text-sm glass", primary === l && "grad-primary text-primary-foreground border-transparent")}>
+              <button
+                key={l}
+                onClick={() => setPrimary(l)}
+                className={cn(
+                  "px-3 py-2 rounded-full text-sm glass",
+                  primary === l && "grad-primary text-primary-foreground border-transparent",
+                )}
+              >
                 {l}
               </button>
             ))}
@@ -362,8 +539,14 @@ function StepLanguage({ primary, setPrimary, comfort, setComfort }: { primary: s
           <div className="text-sm font-medium mb-2">Comfort language</div>
           <div className="flex flex-wrap gap-2">
             {LANGUAGES.map((l) => (
-              <button key={l} onClick={() => setComfort(l)}
-                className={cn("px-3 py-2 rounded-full text-sm glass", comfort === l && "grad-primary text-primary-foreground border-transparent")}>
+              <button
+                key={l}
+                onClick={() => setComfort(l)}
+                className={cn(
+                  "px-3 py-2 rounded-full text-sm glass",
+                  comfort === l && "grad-primary text-primary-foreground border-transparent",
+                )}
+              >
                 {l}
               </button>
             ))}
@@ -374,22 +557,42 @@ function StepLanguage({ primary, setPrimary, comfort, setComfort }: { primary: s
   );
 }
 
-function StepLocation({ value, onPick, label, setLabel }: { value: LocationMode; onPick: (v: LocationMode) => void; label?: string; setLabel: (s: string) => void }) {
+function StepLocation({
+  value,
+  onPick,
+  label,
+  setLabel,
+}: {
+  value: LocationMode;
+  onPick: (v: LocationMode) => void;
+  label?: string;
+  setLabel: (s: string) => void;
+}) {
   return (
     <div>
-      <StepHeader title="Should Lumi personalize local updates?" hint="Only used to surface relevant regional blooms." />
+      <StepHeader
+        title="Should Lumi personalize local updates?"
+        hint="Only used to surface relevant regional blooms."
+      />
       <div className="grid gap-2.5">
         {LOCATIONS.map((l) => {
           const active = value === l.id;
           return (
-            <button key={l.id} onClick={() => onPick(l.id)}
-              className={cn("glass rounded-2xl p-4 text-left flex items-center gap-3 transition-all", active && "ring-2 ring-primary bg-primary/10 shadow-glow")}>
+            <button
+              key={l.id}
+              onClick={() => onPick(l.id)}
+              className={cn(
+                "glass rounded-2xl p-4 text-left flex items-center gap-3 transition-all",
+                active && "ring-2 ring-primary bg-primary/10 shadow-glow",
+              )}
+            >
               <span className="text-2xl">{l.emoji}</span>
               <span className="font-medium flex-1">{l.label}</span>
               {active && <span className="text-primary text-xl">✓</span>}
             </button>
           );
         })}
+        {value === "auto" && <RegionDetector label={label} onDetected={setLabel} />}
         {value === "manual" && (
           <input
             value={label ?? ""}
@@ -403,16 +606,35 @@ function StepLocation({ value, onPick, label, setLabel }: { value: LocationMode;
   );
 }
 
-function StepNotify({ value, onPick, customTime, setCustomTime }: { value: NotifyTime; onPick: (v: NotifyTime) => void; customTime: string; setCustomTime: (s: string) => void }) {
+function StepNotify({
+  value,
+  onPick,
+  customTime,
+  setCustomTime,
+}: {
+  value: NotifyTime;
+  onPick: (v: NotifyTime) => void;
+  customTime: string;
+  setCustomTime: (s: string) => void;
+}) {
   return (
     <div>
-      <StepHeader title="When should Lumi prepare your daily bloom?" hint="A gentle nudge, never noisy." />
+      <StepHeader
+        title="When should Lumi prepare your daily bloom?"
+        hint="A gentle nudge, never noisy."
+      />
       <div className="grid grid-cols-2 gap-2.5">
         {NOTIFY.map((n) => {
           const active = value === n.id;
           return (
-            <button key={n.id} onClick={() => onPick(n.id)}
-              className={cn("glass rounded-2xl p-4 text-left transition-all relative", active && "ring-2 ring-primary bg-primary/10 shadow-glow")}>
+            <button
+              key={n.id}
+              onClick={() => onPick(n.id)}
+              className={cn(
+                "glass rounded-2xl p-4 text-left transition-all relative",
+                active && "ring-2 ring-primary bg-primary/10 shadow-glow",
+              )}
+            >
               <div className="font-semibold">{n.label}</div>
               <div className="text-xs text-muted-foreground">{n.hint}</div>
               {active && <span className="absolute top-2 right-3 text-primary">✓</span>}
@@ -421,8 +643,12 @@ function StepNotify({ value, onPick, customTime, setCustomTime }: { value: Notif
         })}
       </div>
       {value === "custom" && (
-        <input type="time" value={customTime} onChange={(e) => setCustomTime(e.target.value)}
-          className="mt-4 glass rounded-2xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary w-full" />
+        <input
+          type="time"
+          value={customTime}
+          onChange={(e) => setCustomTime(e.target.value)}
+          className="mt-4 glass rounded-2xl px-4 py-3 outline-none focus:ring-2 focus:ring-primary w-full"
+        />
       )}
     </div>
   );
