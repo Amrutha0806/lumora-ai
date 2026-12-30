@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   useLumora,
   type Palette,
@@ -264,6 +264,9 @@ function Me() {
         )}
       </Section>
 
+      <Link to="/about" className="block text-center text-sm text-primary py-3">
+        About &amp; privacy
+      </Link>
       <button
         onClick={() => {
           reset();

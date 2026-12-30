@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useLumora } from "@/lib/lumora-store";
 import { Lumi, Sparkles } from "@/components/Lumi";
+import { isSampleRelease } from "@/lib/release-channel";
 import { BloomPreviewCard } from "@/components/BloomPreviewCard";
 
 export const Route = createFileRoute("/_app/today")({
@@ -51,10 +52,16 @@ function Today() {
       )}
       {feedStatus === "demo" && (
         <div className="glass rounded-2xl p-3 mb-4 text-sm text-muted-foreground">
-          Live news is unavailable. These are sample discoveries, not today's headlines.{" "}
-          <button onClick={refreshFeed} className="text-primary underline">
-            Try again
-          </button>
+          {isSampleRelease ? (
+            "Preview · discover sample learning cards. Live news and AI are disabled in this release."
+          ) : (
+            <>
+              Live news is unavailable. These are sample discoveries, not today's headlines.{" "}
+              <button onClick={refreshFeed} className="text-primary underline">
+                Try again
+              </button>
+            </>
+          )}
         </div>
       )}
       {feedStatus === "live" && (

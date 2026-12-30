@@ -1,0 +1,14 @@
+# Vercel CLI source upload should never include local secrets, generated files or Git metadata.
+.env
+.env.*
+!.env.example
+*.local
+.dev.vars
+.git/
+node_modules/
+dist/
+dist-ssr/
+.output/
+.nitro/
+.tanstack/
+.vercel/

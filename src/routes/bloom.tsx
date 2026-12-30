@@ -1,4 +1,5 @@
 import { requireAuth } from "@/lib/require-auth";
+import { isSampleRelease } from "@/lib/release-channel";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -193,7 +194,7 @@ function BloomCard({
   const effectiveStyle = style === "fun" && bloom.sensitive ? "classic" : style;
   const explanation = bloom.explanations[effectiveStyle];
   const { prefs } = useLumora();
-  const wantsMeme = effectiveStyle === "fun" && !!bloom.article;
+  const wantsMeme = !isSampleRelease && effectiveStyle === "fun" && !!bloom.article;
   const meme = useQuery({
     queryKey: ["meme-bloom", bloom.id, prefs.primaryLanguage],
     queryFn: () =>
@@ -335,12 +336,12 @@ function LearnMore({ bloom, onBack }: { bloom: Bloom; onBack: () => void }) {
   const result = useQuery({
     queryKey: ["deep-bloom", bloom.id, request],
     queryFn: () => generateDeepBloom({ data: request }),
-    enabled: !!bloom.article,
+    enabled: !isSampleRelease && !!bloom.article,
     staleTime: 30 * 60 * 1000,
     retry: false,
     refetchOnWindowFocus: false,
   });
-  if (bloom.article && result.isPending)
+  if (!isSampleRelease && bloom.article && result.isPending)
     return (
       <div className="glass rounded-3xl p-6 flex flex-col items-center text-center gap-4 mt-6 animate-fade-in">
         <Lumi size={108} mood="thinking" />
@@ -471,7 +472,7 @@ function DeepReader({
         <div className="space-y-3 animate-fade-in">
           <div className="glass rounded-3xl p-5">
             <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">
-              {bloom.article ? "Original source" : "Sample source labels"}
+              {bloom.article ? "Original source" : "Explore these concepts"}
             </div>
             {bloom.article ? (
               <a

@@ -1,3 +1,4 @@
+import { isSampleRelease } from "@/lib/release-channel";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useRef, useEffect } from "react";
 import { Lumi } from "@/components/Lumi";
@@ -78,7 +79,11 @@ function LumiTab() {
     };
     let reply: Msg;
     try {
-      if (!adultDeveloperConsent || request.messages.some((m) => looksPrivate(m.text)))
+      if (
+        isSampleRelease ||
+        !adultDeveloperConsent ||
+        request.messages.some((m) => looksPrivate(m.text))
+      )
         throw Error("AI consent or privacy check");
       const result = await askLumi({ data: request });
       if (result.status === "ai") {
@@ -102,11 +107,16 @@ function LumiTab() {
                 : "Here are your recent provider headlines (check publication dates):") +
               "\n" +
               blooms.map((b) => "• " + b.title).join("\n")
-            : !adultDeveloperConsent
-              ? "Live AI is off. You can still explore your Blooms and their sources."
-              : looksPrivate(question)
-                ? "I won’t send private information to the AI service. Try a general news question instead."
-                : "My developer-test AI is unavailable right now. You can still read the original sources.",
+            : isSampleRelease
+              ? "I’m in sample mode, so I can guide you through the available Blooms but can’t answer arbitrary questions using live AI. " +
+                (blooms[0]
+                  ? "A good place to start: " + blooms[0].title + ". Open Today to explore it!"
+                  : "Explore your Knowledge Garden.")
+              : !adultDeveloperConsent
+                ? "Live AI is off. You can still explore your Blooms and their sources."
+                : looksPrivate(question)
+                  ? "I won’t send private information to the AI service. Try a general news question instead."
+                  : "My developer-test AI is unavailable right now. You can still read the original sources.",
       };
     } finally {
       busy.current = false;
@@ -133,21 +143,23 @@ function LumiTab() {
         )}
       </div>
       <p className="px-5 mb-3 text-xs text-muted-foreground">
-        Live AI is restricted to approved adult developer testing. Otherwise Lumi uses local
-        fallback. Google may use and review free-tier prompts and responses; never share personal,
-        sensitive or confidential details. AI can make mistakes.
+        {isSampleRelease
+          ? "Preview · Lumi uses a local sample guide. Live AI is off; your messages aren't sent to Gemini."
+          : "Live AI is restricted to approved adult developer testing. Otherwise Lumi uses local fallback. Google may use and review free-tier prompts and responses; never share personal, sensitive or confidential details. AI can make mistakes."}
       </p>
-      <label className="mx-5 mb-3 text-xs text-muted-foreground flex items-start gap-2">
-        <input
-          type="checkbox"
-          className="mt-0.5"
-          checked={adultDeveloperConsent}
-          onChange={(e) => setAdultDeveloperConsent(e.target.checked)}
-        />
-        <span>
-          I am 18+ and consent to sending non-personal developer-test questions to Gemini.
-        </span>
-      </label>
+      {!isSampleRelease && (
+        <label className="mx-5 mb-3 text-xs text-muted-foreground flex items-start gap-2">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={adultDeveloperConsent}
+            onChange={(e) => setAdultDeveloperConsent(e.target.checked)}
+          />
+          <span>
+            I am 18+ and consent to sending non-personal developer-test questions to Gemini.
+          </span>
+        </label>
+      )}
       <div className="flex-1 px-4 space-y-3 overflow-y-auto" aria-live="polite">
         {msgs.map((m) => (
           <div

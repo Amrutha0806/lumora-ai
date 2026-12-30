@@ -96,7 +96,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:description", content: "A calm, personalized AI knowledge companion." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
+      { property: "og:image", content: "/icons/lumi-512.png" },
+      { name: "twitter:image", content: "/icons/lumi-512.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

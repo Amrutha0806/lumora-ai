@@ -23,6 +23,7 @@ export type PushConsent = {
 };
 export function pushConfigured() {
   return (
+    !["demo", "beta"].includes(import.meta.env.VITE_LUMORA_RELEASE_CHANNEL ?? "") &&
     typeof window !== "undefined" &&
     ORIGIN === location.origin &&
     /^B[A-Za-z0-9_-]{86}$/.test(VAPID) &&

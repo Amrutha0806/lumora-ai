@@ -82,6 +82,9 @@ function Login() {
             ? "Account configuration needs attention."
             : "This is an unconfigured demo. Your progress stays on this device."}
         </p>
+        <Link to="/about" className="text-sm text-primary underline">
+          About &amp; privacy
+        </Link>
         {!accountRequired && (
           <Link to="/" className="text-primary underline">
             Open demo
@@ -179,6 +182,9 @@ function Login() {
         >
           {mode === "login" ? "New here? Create an account" : "Back to sign in"}
         </button>
+        <Link to="/about" className="text-xs text-muted-foreground underline">
+          About &amp; privacy
+        </Link>
       </div>
     </main>
   );

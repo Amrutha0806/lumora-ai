@@ -36,3 +36,6 @@ dist-ssr
 
 .env.*
 !.env.example
+
+# Vercel local deployment/output metadata
+.vercel/
