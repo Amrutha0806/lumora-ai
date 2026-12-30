@@ -34,7 +34,7 @@ export async function mutateReminder(
     return next;
   });
 }
-async function activeWorker(): Promise<ServiceWorkerRegistration> {
+export async function activeWorker(): Promise<ServiceWorkerRegistration> {
   if (!supportsSystemReminders()) throw Error("System notifications aren't supported here.");
   const registered = await navigator.serviceWorker.getRegistration();
   const registration = registered ?? (await navigator.serviceWorker.register("/sw.js"));

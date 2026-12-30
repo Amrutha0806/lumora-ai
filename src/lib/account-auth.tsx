@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, type ReactNode } from "react";
 import type { AuthUser } from "./auth.functions";
 import { accountConfigured } from "./supabase-config";
 import { getSupabase } from "./supabase-client";
+import { clearBackgroundAfterAuthChange } from "./push-client";
 
 type Account = { configured: boolean; user: AuthUser | null };
 const Auth = createContext<Account>({ configured: false, user: null });
@@ -24,7 +25,9 @@ export function AccountProvider({
       if (window.location.pathname === "/auth/callback") return;
       if (event === "SIGNED_OUT" || (event === "SIGNED_IN" && session?.user.id !== user.id)) {
         // Reload to discard the previous user's React Query and preference state.
-        window.location.replace(session ? "/" : "/login");
+        void clearBackgroundAfterAuthChange().finally(() =>
+          window.location.replace(session ? "/" : "/login"),
+        );
       }
     });
     return () => subscription.unsubscribe();

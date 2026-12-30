@@ -20,8 +20,8 @@ Lumora now turns its existing time preference into an **on-device, open-app remi
 ## Local automated checks
 `npm run typecheck`, `npm test`, `npm run build`. The optional browser smoke script `scripts/test-reminder-browser.mjs` uses an isolated Chromium profile, a credential-free demo production build/preview and no real account data; configure both VITE_SUPABASE variables as empty for that test. Run `node scripts/test-reminder-browser.mjs http://127.0.0.1:5177` while that preview is running. It does not prove phone OS display behavior.
 
-## Phase 4B — closed-app push, still pending
-A sleeping or closed website cannot reliably run a scheduled page timer, and the service worker is event-driven. Real closed-app reminders require Web Push (opt-in push subscriptions, server-held VAPID key, private owner/device-scoped subscription storage, revocation on logout, a timezone-aware scheduled worker with durable daily deduplication and bounded retries, provider endpoint validation, rate/cost limits, secure deployment origin, and physical device tests). Evaluate free scheduling/hosting quotas and implement that on a stable HTTPS origin; no payment or public subscription is activated here. Do not label Phase 4A as dependable background delivery. See https://developer.mozilla.org/en-US/docs/Web/API/Push_API.
+## Phase 4B — closed-app push (inactive)
+The guarded pilot implementation is separate from this open-app mode. See [Background Push](BACKGROUND_PUSH.md) for activation, limits and required physical verification.
 
 ### Phase 4A checkpoint verification
 TypeScript, demo and configured production builds, all 34 automated tests (10 new reminder tests), and configured production HTTP checks (9 protected routes redirecting to login, 2 public auth routes returning 200 with no-store) passed. The isolated Chromium smoke attempt was blocked before opening the app because this environment's chromium launcher points to a missing executable. The browser smoke script is syntax-checked but its UI workflow and real OS notification delivery remain unverified. Use the manual checklist before release.

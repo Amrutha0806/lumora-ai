@@ -1,5 +1,5 @@
 // Device reminder policy. Opt-in is separate from backed-up learning preferences.
-export type ReminderMode = "off" | "in-app" | "system";
+export type ReminderMode = "off" | "in-app" | "system" | "push";
 export type ReminderState = {
   mode: ReminderMode;
   lastDay?: string;
@@ -25,7 +25,7 @@ export function reminderKey(userId?: string) {
 export function parseReminderState(raw: string | null): ReminderState {
   try {
     const x = JSON.parse(raw ?? "null");
-    if (!x || !["off", "in-app", "system"].includes(x.mode)) return { mode: "off" };
+    if (!x || !["off", "in-app", "system", "push"].includes(x.mode)) return { mode: "off" };
     const validTime = (v: unknown): v is number =>
       typeof v === "number" && Number.isFinite(v) && v >= 0;
     // Corrupt stored delivery history fails closed instead of replaying notifications.
@@ -65,7 +65,13 @@ export function claimDaily(
   complete: boolean,
   timeZone?: string,
 ): ReminderState | null {
-  if (state.mode === "off" || (state.mode === "in-app" && !visible) || complete) return null;
+  if (
+    state.mode === "off" ||
+    state.mode === "push" ||
+    (state.mode === "in-app" && !visible) ||
+    complete
+  )
+    return null;
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
   const [h, m] = time.split(":").map(Number);
   const clock = localClock(now, timeZone);

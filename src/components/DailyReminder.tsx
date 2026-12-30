@@ -5,6 +5,13 @@ import { accountRequired } from "@/lib/supabase-config";
 import { useLumora } from "@/lib/lumora-store";
 import { Lumi } from "@/components/Lumi";
 import {
+  pushConfigured,
+  readPushConsent,
+  subscribeBackground,
+  revokeBackground,
+  type PushConsent,
+} from "@/lib/push-client";
+import {
   claimDaily,
   claimTest,
   reminderKey,
@@ -28,6 +35,8 @@ type ReminderContext = {
   system: boolean;
   timeZone: string;
   permission: string;
+  pushAvailable: boolean;
+  pushConsent: PushConsent | null;
   busy: boolean;
   status: string;
   changeMode: (mode: ReminderMode) => Promise<void>;
@@ -46,6 +55,8 @@ export function DailyReminderProvider({ children }: { children: ReactNode }) {
   const [system, setSystem] = useState(false);
   const [timeZone, setTimeZone] = useState("");
   const [permission, setPermission] = useState("unavailable");
+  const [pushAvailable, setPushAvailable] = useState(false);
+  const [pushConsent, setPushConsent] = useState<PushConsent | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [status, setStatus] = useState("");
@@ -57,6 +68,11 @@ export function DailyReminderProvider({ children }: { children: ReactNode }) {
     function sync() {
       setAvailable(canScheduleReminders());
       setSystem(supportsSystemReminders());
+      setPushAvailable(Boolean(user) && pushConfigured());
+      if (user)
+        void readPushConsent().then((value) =>
+          setPushConsent(value?.owner === user.id ? value : null),
+        );
       setMode(readReminder(key).mode);
       setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone || "Device time");
       setPermission(supportsSystemReminders() ? Notification.permission : "unavailable");
@@ -76,11 +92,20 @@ export function DailyReminderProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener("lumora-reminder-change", sync);
     };
-  }, [key]);
+  }, [key, user?.id]);
 
   useEffect(() => {
-    if (mode === "off" || !activeAccount || !prefs.onboarded || complete) setBanner("");
-    if (!activeAccount || !ready || !hydrated || !prefs.onboarded || !available || mode === "off")
+    if (mode === "off" || mode === "push" || !activeAccount || !prefs.onboarded || complete)
+      setBanner("");
+    if (
+      !activeAccount ||
+      !ready ||
+      !hydrated ||
+      !prefs.onboarded ||
+      !available ||
+      mode === "off" ||
+      mode === "push"
+    )
       return;
     let stopped = false;
     let running = false;
@@ -102,7 +127,7 @@ export function DailyReminderProvider({ children }: { children: ReactNode }) {
             return null;
           return claimDaily(state, time, new Date(), visible, complete);
         });
-        if (!claimed || stopped || readReminder(key).mode === "off") return;
+        if (!claimed || stopped || ["off", "push"].includes(readReminder(key).mode)) return;
         const body = reminderMessage(time);
         if (claimed.mode === "system" && readReminder(key).mode === "system") {
           try {
@@ -116,7 +141,11 @@ export function DailyReminderProvider({ children }: { children: ReactNode }) {
             setStatus("System notification unavailable. Check browser settings.");
           }
         }
-        if (!stopped && readReminder(key).mode !== "off" && document.visibilityState === "visible")
+        if (
+          !stopped &&
+          !["off", "push"].includes(readReminder(key).mode) &&
+          document.visibilityState === "visible"
+        )
           setBanner(body);
       } catch {
         if (!stopped)
@@ -154,6 +183,31 @@ export function DailyReminderProvider({ children }: { children: ReactNode }) {
   }
   async function changeMode(next: ReminderMode) {
     await run(async () => {
+      if (next === "push") {
+        if (!user || !pushConfigured())
+          throw Error("Background reminders are not configured for this deployment.");
+        const consent = await subscribeBackground(
+          user.id,
+          time,
+          Intl.DateTimeFormat().resolvedOptions().timeZone,
+          readReminder(key),
+        );
+        try {
+          await mutateReminder(key, (state) => ({ ...state, mode: "push" }));
+        } catch (error) {
+          await revokeBackground(user.id).catch(() => {});
+          throw error;
+        }
+        setMode("push");
+        setPushConsent(consent);
+        setPermission(Notification.permission);
+        setStatus("Background reminders enabled on this device. Delivery is best-effort.");
+        return;
+      }
+      if (readReminder(key).mode === "push" || pushConsent) {
+        await revokeBackground(user?.id);
+        setPushConsent(null);
+      }
       if (next === "system") {
         if (!supportsSystemReminders())
           throw Error("System notifications aren't supported here. Choose In-app instead.");
@@ -201,6 +255,8 @@ export function DailyReminderProvider({ children }: { children: ReactNode }) {
         system,
         timeZone,
         permission,
+        pushAvailable,
+        pushConsent,
         busy,
         status,
         changeMode,
@@ -208,32 +264,37 @@ export function DailyReminderProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      {banner && mode !== "off" && activeAccount && prefs.onboarded && !complete && (
-        <aside
-          role="status"
-          className="fixed z-50 top-5 inset-x-4 mx-auto max-w-sm glass bg-background rounded-3xl shadow-soft p-4"
-        >
-          <div className="flex gap-3 items-center">
-            <Lumi size={44} />
-            <div className="flex-1">
-              <p className="text-sm font-semibold">A little Bloom from Lumi</p>
-              <p className="text-xs text-muted-foreground">{banner}</p>
+      {banner &&
+        mode !== "off" &&
+        mode !== "push" &&
+        activeAccount &&
+        prefs.onboarded &&
+        !complete && (
+          <aside
+            role="status"
+            className="fixed z-50 top-5 inset-x-4 mx-auto max-w-sm glass bg-background rounded-3xl shadow-soft p-4"
+          >
+            <div className="flex gap-3 items-center">
+              <Lumi size={44} />
+              <div className="flex-1">
+                <p className="text-sm font-semibold">A little Bloom from Lumi</p>
+                <p className="text-xs text-muted-foreground">{banner}</p>
+              </div>
             </div>
-          </div>
-          <div className="flex gap-3 mt-3 justify-end">
-            <button onClick={() => setBanner("")} className="text-xs text-muted-foreground p-2">
-              Dismiss
-            </button>
-            <Link
-              to="/today"
-              onClick={() => setBanner("")}
-              className="text-xs grad-primary text-primary-foreground px-4 py-2 rounded-full"
-            >
-              Open Blooms
-            </Link>
-          </div>
-        </aside>
-      )}
+            <div className="flex gap-3 mt-3 justify-end">
+              <button onClick={() => setBanner("")} className="text-xs text-muted-foreground p-2">
+                Dismiss
+              </button>
+              <Link
+                to="/today"
+                onClick={() => setBanner("")}
+                className="text-xs grad-primary text-primary-foreground px-4 py-2 rounded-full"
+              >
+                Open Blooms
+              </Link>
+            </div>
+          </aside>
+        )}
     </Context.Provider>
   );
 }
@@ -247,8 +308,9 @@ export function ReminderControls() {
         {reminderTime(prefs.notifyTime, prefs.customTime)} · {c.timeZone || "Device time"}
       </p>
       <p className="text-xs text-muted-foreground">
-        Optional, once a day, while Lumora is open. Uses this device's local time. Closed-app
-        delivery isn't available yet.
+        {c.pushAvailable
+          ? "Optional, once a day. System and in-app modes need Lumora open. Background mode uses a saved time and time zone."
+          : "Optional, once a day, while Lumora is open. Uses this device’s local time. Closed-app delivery isn't available yet."}
       </p>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Reminder mode">
         {(
@@ -273,6 +335,48 @@ export function ReminderControls() {
           </button>
         ))}
       </div>
+      {(c.pushAvailable || c.mode === "push") && (
+        <div className="glass rounded-2xl p-3 space-y-2">
+          <p className="text-sm font-medium">Background reminders</p>
+          <p className="text-xs text-muted-foreground">
+            {c.mode === "push" && c.pushConsent
+              ? "Saved schedule: " +
+                c.pushConsent.time +
+                " · " +
+                c.pushConsent.zone +
+                ". Update after changing time or travelling. Consent expires after 30 days."
+              : "Receive a generic daily notification even when Lumora is closed, if your device supports Web Push. It does not check reading progress."}
+          </p>
+          {c.mode === "push" &&
+            (!c.pushConsent ||
+              c.pushConsent.expiresAt <= Date.now() ||
+              c.permission !== "granted") && (
+              <p className="text-xs text-muted-foreground">
+                Subscription needs attention. Re-enable or select Off.
+              </p>
+            )}
+          <button
+            type="button"
+            disabled={!c.pushAvailable || !c.available || c.busy}
+            onClick={() => void c.changeMode("push")}
+            className="w-full glass rounded-2xl py-2.5 text-sm disabled:opacity-50"
+          >
+            {c.mode === "push"
+              ? "Update / renew background schedule"
+              : "Enable background reminders"}
+          </button>
+          {c.mode === "push" && (
+            <button
+              type="button"
+              disabled={c.busy || !c.available}
+              onClick={() => void c.changeMode("off")}
+              className="w-full glass rounded-2xl py-2.5 text-sm disabled:opacity-50"
+            >
+              Turn off background reminders
+            </button>
+          )}
+        </div>
+      )}
       {!c.available && c.ready && (
         <p className="text-xs text-muted-foreground">
           This browser doesn't support safe reminder scheduling.
