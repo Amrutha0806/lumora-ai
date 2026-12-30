@@ -13,6 +13,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LumoraProvider } from "../lib/lumora-store";
 import { AccountProvider } from "../lib/account-auth";
+import { DailyReminderProvider } from "../components/DailyReminder";
 import { getAuthUser } from "../lib/auth.functions";
 import { accountRequired } from "../lib/supabase-config";
 
@@ -158,7 +159,9 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AccountProvider user={authUser}>
         <LumoraProvider key={authUser?.id ?? "guest"} userId={authUser?.id}>
-          <Outlet />
+          <DailyReminderProvider>
+            <Outlet />
+          </DailyReminderProvider>
         </LumoraProvider>
       </AccountProvider>
     </QueryClientProvider>

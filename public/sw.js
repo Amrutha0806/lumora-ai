@@ -33,3 +33,22 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
   }
 });
+
+// Only Lumora's own generic reminder notifications may open a fixed app route.
+self.addEventListener("notificationclick", (event) => {
+  if (!["lumora-daily-bloom", "lumora-reminder-test"].includes(event.notification.tag)) return;
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const existing = windows.find(
+        (client) => new URL(client.url).origin === self.location.origin,
+      );
+      if (existing) {
+        await existing.navigate("/today");
+        return existing.focus();
+      }
+      return self.clients.openWindow("/today");
+    })(),
+  );
+});

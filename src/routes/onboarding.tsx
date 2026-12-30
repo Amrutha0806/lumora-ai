@@ -623,7 +623,7 @@ function StepNotify({
     <div>
       <StepHeader
         title="When should Lumi prepare your daily bloom?"
-        hint="A gentle nudge, never noisy."
+        hint="A gentle nudge, never noisy. Enable reminders in Me after onboarding."
       />
       <div className="grid grid-cols-2 gap-2.5">
         {NOTIFY.map((n) => {

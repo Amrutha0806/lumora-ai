@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useAccount } from "@/lib/account-auth";
 import { useLumora } from "@/lib/lumora-store";
 import { getSupabase } from "@/lib/supabase-client";
+import { closeReminderNotifications } from "@/lib/reminder-device";
 import { decodeBackup, GUEST_STORAGE_KEY, PreferencesSchema } from "@/lib/account-backup";
 import { readCloudBackup, writeCloudBackup } from "@/lib/cloud-backup";
 
@@ -111,6 +112,7 @@ export function AccountPanel() {
       if (!client) return;
       const { error } = await client.auth.signOut({ scope: "local" });
       if (error) throw Error("Couldn't sign out. Try again.");
+      await closeReminderNotifications();
       window.location.replace("/login");
     });
   }

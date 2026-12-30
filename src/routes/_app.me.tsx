@@ -8,6 +8,7 @@ import {
 } from "@/lib/lumora-store";
 import { Lumi } from "@/components/Lumi";
 import { AccountPanel } from "@/components/AccountPanel";
+import { ReminderControls } from "@/components/DailyReminder";
 import { InstallLumora } from "@/components/InstallLumora";
 import { RegionDetector } from "@/components/RegionDetector";
 import { cn } from "@/lib/utils";
@@ -203,8 +204,7 @@ function Me() {
 
       <Section title="Daily bloom time">
         <p className="text-xs text-muted-foreground mb-2">
-          Your preferred reminder time is saved on this device. Background notifications are not
-          enabled yet.
+          Choose when you want a gentle daily reminder.
         </p>
         <div className="flex flex-wrap gap-2">
           {NOTIFY.map((n) => (
@@ -217,10 +217,13 @@ function Me() {
           <input
             type="time"
             value={prefs.customTime ?? "08:00"}
-            onChange={(e) => update({ customTime: e.target.value })}
+            onChange={(e) => {
+              if (e.target.value) update({ customTime: e.target.value });
+            }}
             className="mt-3 glass rounded-2xl px-4 py-2.5 outline-none focus:ring-2 focus:ring-primary text-sm"
           />
         )}
+        <ReminderControls />
       </Section>
 
       <Section title="Your goal">
