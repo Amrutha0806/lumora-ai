@@ -131,6 +131,7 @@ public final class MainActivity extends ComponentActivity {
         overlay.addView(view, lp);
     }
 
+    @SuppressWarnings("deprecation")
     private void configureInsets(View root) {
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
@@ -151,6 +152,13 @@ public final class MainActivity extends ComponentActivity {
                 return insets;
             });
             root.requestApplyInsets();
+        } else {
+            // API 26 supports the light-navigation flag; the XML theme attribute
+            // is API 27+. Keep both system bars readable on the older path.
+            View decor = getWindow().getDecorView();
+            decor.setSystemUiVisibility(decor.getSystemUiVisibility()
+                    | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
         // On API 26–29 the default decor plus adjustResize handles the system bars and IME.
     }
