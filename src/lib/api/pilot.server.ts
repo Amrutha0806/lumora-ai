@@ -25,12 +25,12 @@ import { generateDeepBloomServer, generateMemeServer, generateChatServer } from 
 type Pilot = NonNullable<Awaited<ReturnType<typeof authorize>>>;
 async function authorize(provider: Provider) {
   // Compile-time release guard: even accidental runtime pilot configuration cannot enable calls.
-  if (["demo", "beta"].includes(import.meta.env.VITE_LUMORA_RELEASE_CHANNEL ?? "")) return null;
+  if (!["", "pilot"].includes(import.meta.env.VITE_LUMORA_RELEASE_CHANNEL ?? "")) return null;
   const policy = pilotPolicy(process.env, provider);
   const secret = process.env.SUPABASE_SERVER_SECRET;
   // No legacy JWTs, no VITE_ secret, and no public/default pilot user.
   if (!policy.enabled || !accountConfigured || !secret?.startsWith("sb_secret_")) return null;
-  const user = await verifiedAuthUser();
+  const user = await verifiedAuthUser(true);
   if (!isPilotAccount(policy, user?.id ?? null) || !user) return null;
   const db = createClient(supabaseUrl, secret, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },

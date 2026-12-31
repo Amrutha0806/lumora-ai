@@ -14,7 +14,9 @@ try {
   releaseEnvironment({ ...localEnv, ...process.env, LUMORA_RELEASE_CHANNEL: "demo" });
   const env = releaseEnvironment(process.env);
   console.log(
-    "Building Lumora " + env.VITE_LUMORA_RELEASE_CHANNEL + " (provider and Web Push pilots off).",
+    "Building Lumora " +
+      env.VITE_LUMORA_RELEASE_CHANNEL +
+      " (Web Push off; provider access runtime-gated).",
   );
   const result = spawnSync(process.execPath, ["./node_modules/vite/bin/vite.js", "build"], {
     env,
