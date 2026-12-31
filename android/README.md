@@ -155,3 +155,20 @@ Install as an update, never uninstall first. Existing WebView storage and accoun
    unlock, and check the saved local time and next reminder; revoke permission and confirm
    blocked state. Restore your desired time and permission at the end.
 6. Verify all five web tabs, Android Back, offline recovery and original source links still work.
+
+
+## Phase 9 — matching Android chrome
+
+Version 0.4-pilot (version code 5), same package/signature. Native inset backgrounds and
+the existing reminder/recovery buttons continue the current web palette gradient at
+the top and bottom of the WebView. Status/navigation icon contrast follows Sakura,
+Ocean, Cosmic or Nature. On API 26–29 the opaque system bars use representative edge
+colors. Modern Android/OEM navigation scrims may still vary. The existing safe insets
+and card layout are unchanged.
+
+A foreground-only, read-only WebView check reads exclusively the top-level trusted
+origin's allowlisted data-palette name. No JS interface, arbitrary code from the page,
+account information, credentials or web storage are accessed. The most recent palette
+name is cached for native loading chrome only. No settings or reminder data changed.
+Verify all palettes, loading/retry, keyboard, Back gesture, reminder screen and update
+data preservation on the phone; actual visual fidelity requires physical testing.

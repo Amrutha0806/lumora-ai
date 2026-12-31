@@ -6,6 +6,8 @@ import androidx.activity.OnBackPressedCallback;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Insets;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.net.http.SslError;
@@ -50,7 +52,19 @@ public final class MainActivity extends ComponentActivity {
     private static final int INK = 0xff49354a;
     private static final int ACCENT = 0xff854c86;
     private final Handler main = new Handler(Looper.getMainLooper());
+    private LinearLayout root;
     private FrameLayout content;
+    private ChromePalette chrome = ChromePalette.SAKURA;
+    private boolean resumed;
+    private boolean paletteProbePending;
+    private final Runnable paletteProbe = new Runnable() {
+        @Override public void run() {
+            if (!resumed) return;
+            syncPalette();
+            String path = web == null ? "" : OriginPolicy.path(web.getUrl());
+            main.postDelayed(this, "/me".equals(path) || "/onboarding".equals(path) ? 600 : 2400);
+        }
+    };
     private LinearLayout overlay;
     private TextView heading;
     private TextView detail;
@@ -71,9 +85,12 @@ public final class MainActivity extends ComponentActivity {
             }
         });
         // A launcher intent carries no trusted navigation data. Never read data/extras as a URL.
-        LinearLayout root = new LinearLayout(this);
+        root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(CREAM);
+        ChromePalette savedPalette = ChromePalette.fromKey(getSharedPreferences("native_chrome", MODE_PRIVATE)
+                .getString("palette", "sakura"));
+        if (savedPalette != null) chrome = savedPalette;
+        root.setBackgroundColor(chrome.color(.5));
         setContentView(root);
         configureInsets(root);
 
@@ -127,6 +144,10 @@ public final class MainActivity extends ComponentActivity {
         retry.setOnClickListener(v -> startHome());
         addCentered(retry, dp(16));
         content.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
+        content.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or_,ob) -> {
+            if (r-l != or_-ol || b-t != ob-ot) applyChrome();
+        });
+        applyChrome();
         startHome();
         if (state == null) handleLauncherAction(getIntent());
     }
@@ -151,6 +172,76 @@ public final class MainActivity extends ComponentActivity {
     private void updateNativeReminders(String url) {
         nativeReminders.setVisibility(!loading && !failed && "/me".equals(OriginPolicy.path(url))
                 ? View.VISIBLE : View.GONE);
+    }
+
+    private void syncPalette() {
+        WebView view = web;
+        if (!resumed || loading || failed || paletteProbePending || view == null
+                || !OriginPolicy.isTrusted(view.getUrl())) return;
+        int page = generation;
+        paletteProbePending = true;
+        // Read only an allowlisted, non-sensitive theme name from the trusted top-level origin.
+        // No JS interface, no local storage/DOM text/account access, and no external URL.
+        try {
+            view.evaluateJavascript("(() => location.origin === 'https://project-ticrr.vercel.app' "
+                + "? document.documentElement.getAttribute('data-palette') : null)()", value -> {
+            paletteProbePending = false;
+            if (!resumed || view != web || page != generation || failed
+                    || !OriginPolicy.isTrusted(view.getUrl())) return;
+            ChromePalette next = ChromePalette.fromWebValue(value);
+            if (next != null && next != chrome) {
+                chrome = next;
+                getSharedPreferences("native_chrome", MODE_PRIVATE).edit()
+                        .putString("palette", chrome.key).apply();
+                applyChrome();
+            }
+            });
+        } catch (RuntimeException unavailable) {
+            paletteProbePending = false;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyChrome() {
+        if (root == null || content == null) return;
+        int width = Math.max(1, content.getWidth() > 0 ? content.getWidth() : root.getWidth());
+        int height = Math.max(1, content.getHeight() > 0 ? content.getHeight() : root.getHeight());
+        int[] top = chrome.edge(width, height, false);
+        int[] bottom = chrome.edge(width, height, true);
+        int left = root.getPaddingLeft(), upper = root.getPaddingTop();
+        int right = root.getPaddingRight(), lower = root.getPaddingBottom();
+        root.setBackground(new ChromeBackdrop(top, bottom));
+        root.setPadding(left, upper, right, lower);
+        overlay.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{chrome.color(0), chrome.color(.5), chrome.color(1)}));
+        heading.setTextColor(chrome.ink);
+        detail.setTextColor(chrome.ink);
+        for (Button button : new Button[]{nativeReminders, recover}) {
+            button.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, bottom));
+            button.setTextColor(chrome.ink);
+        }
+        if (web != null) web.setBackgroundColor(chrome.color(.5));
+        if (Build.VERSION.SDK_INT >= 30) {
+            if (Build.VERSION.SDK_INT < 35) {
+                getWindow().setStatusBarColor(Color.TRANSPARENT);
+                getWindow().setNavigationBarColor(Color.TRANSPARENT);
+            }
+            getWindow().setNavigationBarContrastEnforced(false);
+            getWindow().setStatusBarContrastEnforced(false);
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(chrome.lightIcons ? 0 : mask, mask);
+            }
+        } else {
+            getWindow().setStatusBarColor(top[2]);
+            getWindow().setNavigationBarColor(bottom[2]);
+            View decor = getWindow().getDecorView();
+            int mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility((decor.getSystemUiVisibility() & ~mask)
+                    | (chrome.lightIcons ? 0 : mask));
+        }
     }
 
     private int dp(int value) {
@@ -198,7 +289,7 @@ public final class MainActivity extends ComponentActivity {
     @SuppressLint("SetJavaScriptEnabled")
     private WebView createWebView() {
         WebView view = new WebView(this);
-        view.setBackgroundColor(CREAM);
+        view.setBackgroundColor(chrome.color(.5));
         WebSettings settings = view.getSettings();
         // The developer-owned React UI needs JS and DOM storage. No addJavascriptInterface,
         // file/content URLs, credential bridge, or arbitrary external origin inside this WebView.
@@ -357,6 +448,7 @@ public final class MainActivity extends ComponentActivity {
         overlay.setVisibility(View.GONE);
         recover.setVisibility(OriginPolicy.isLogin(url) ? View.VISIBLE : View.GONE);
         updateNativeReminders(url);
+        syncPalette();
     }
 
     private void showFailure(int message) {
@@ -405,6 +497,8 @@ public final class MainActivity extends ComponentActivity {
     }
 
     @Override protected void onPause() {
+        resumed = false;
+        main.removeCallbacks(paletteProbe);
         if (web != null) {
             web.onPause();
             CookieManager.getInstance().flush();
@@ -414,6 +508,9 @@ public final class MainActivity extends ComponentActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
+        main.removeCallbacks(paletteProbe);
+        main.post(paletteProbe);
         if (web != null) { web.onResume(); updateNativeReminders(web.getUrl()); }
         NativeReminders.ensure(this);
     }
@@ -421,6 +518,7 @@ public final class MainActivity extends ComponentActivity {
     private void discardWebView() {
         WebView old = web;
         web = null;
+        paletteProbePending = false;
         if (old != null) {
             content.removeView(old);
             old.destroy();

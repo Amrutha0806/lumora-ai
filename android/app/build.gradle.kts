@@ -8,8 +8,8 @@ android {
         applicationId = "com.lumora.pilot.stable"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.3-pilot"
+        versionCode = 5
+        versionName = "0.4-pilot"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
