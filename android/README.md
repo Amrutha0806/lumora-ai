@@ -1,4 +1,4 @@
-# Lumora Pilot — Android Phase 7B
+# Lumora — Android Phase 7C (stable private pilot)
 
 An independently installed Android APK using the existing Lumora React interface in a
 native Android WebView. This is a private developer prototype, not a full native
@@ -6,20 +6,66 @@ reimplementation or a public/Play Store release.
 
 ## Build and install
 
-Push the reviewed feature branch `feature/lumora-android-pilot`. Its workflow compiles the
-APK with Android SDK 36, runs policy unit tests and Android lint, verifies the debug signature
-and package, and uploads `lumora-pilot-android-debug` (APK, SHA-256 and commit). No local SDK,
-payment, provider credentials or Vercel configuration changes are needed. The same checked-in
-Gradle wrapper can run from an Android-enabled Codespace. Install the resulting APK on the
-owner's Android device using Android's normal per-source install permission. Open **Lumora
-Pilot** from the launcher. Keep the current PWA installed.
+Run the workflow on the reviewed branch `feature/lumora-android-pilot`. It compiles a
+non-debuggable release APK, runs policy unit tests and release lint, verifies alignment and
+signs with the owner's permanent Lumora certificate. The certificate is pinned by SHA-256.
+No installable artifact is uploaded if signing configuration or verification fails.
+
+### One-time signing setup (owner only)
+
+In the existing Lumora Codespace, switch to the reviewed Android branch and run:
+
+```bash
+git fetch origin
+git switch feature/lumora-android-pilot || git switch --track origin/feature/lumora-android-pilot
+git pull --ff-only
+bash android/scripts/configure-signing.sh
+```
+
+The script needs GitHub CLI with repository Actions-secret/variable write access and Java
+`keytool`. Enter a unique password privately at its hidden prompt; never paste the password
+or keystore into chat or commit it. It stores the PKCS12 key outside Git in
+`~/.local/share/lumora-signing/lumora-pilot.p12` and sends only the required two encrypted
+repository secrets to GitHub Actions. The public certificate fingerprint is pinned as the
+repository variable `LUMORA_SIGNING_CERT_SHA256`. Make a secure owner-controlled backup of
+the key file and password before deleting your Codespace. If this setup has already started,
+reuse the original key and password; never replace a pinned identity. If GitHub denies
+permissions, stop and ask for help rather than sharing a token.
+
+After configuration, rerun the failed build job on the reviewed commit. Successful runs
+upload `lumora-pilot-android-stable`, containing only the verified APK, APK SHA-256, public
+signing certificate SHA-256 and build commit. The workflow accepts only the Android feature
+branch. Keep signing credentials out of all Vercel/environment/frontend configuration.
+
+### Safe first installation and future updates
+
+The original Phase 7B APK (`com.lumora.pilot`, label **Lumora Pilot**, version code 1) used an
+ephemeral CI key that cannot be recovered. The new stable private APK
+(`com.lumora.pilot.stable`, label **Lumora**, version code 2) installs side by side.
+Do not uninstall or overwrite the old app before backing up and restoring its data.
+Keep the PWA and old APK as a fallback until the stable app is tested.
+
+1. Use the original app's Me → Back up to cloud, confirming replacement only if this is
+   your latest desired progress.
+2. Install the new signed APK with Android's normal per-source install permission. Open
+   **Lumora**, sign in with the same verified account, then restore the cloud backup explicitly.
+3. Verify saved Blooms, theme, garden and reading progress before retiring the old APK.
+4. For each future stable APK, keep the application ID and pinned signing certificate
+   unchanged and increment `versionCode` in `android/app/build.gradle.kts`. Never distribute
+   an unsigned/debug APK or an APK signed by another key as an update.
+5. For the physical in-place upgrade test, install the signed higher-version APK without
+   uninstalling the stable APK and check the session, preferences, saved Blooms and garden
+   remain available without a cloud restore.
+
+No local SDK, paid service, provider credential or Vercel configuration change is required.
+The PWA and the public sample demo remain unchanged.
 
 ## Data and accounts
 
 The APK connects only to the existing private HTTPS origin
 `https://project-ticrr.vercel.app/`. It has a separate app sandbox from Chrome/PWA, so do
 not expect an existing browser session, progress or theme to appear automatically.
-1. On the existing PWA, sign in and back up your latest desired progress in Me.
+1. On the existing Phase 7B APK (or PWA if it has your latest progress), sign in and back up your latest desired progress in Me.
 2. Launch the APK and authenticate with your existing approved verified email/password.
 3. Complete initial preferences as necessary, then Me → Restore from cloud → Confirm restore.
    Never overwrite an existing good cloud backup from the fresh APK.
@@ -50,10 +96,9 @@ No cloud auth settings were changed.
 - The PWA is unchanged. Its install/reminder copy may still appear in the APK; system Web Push,
   closed-app reminders and native location detection are not implemented. Use Global location
   and in-app reminders for this initial gate.
-- The pilot debug APK is signed with a CI-generated **temporary debug key**. Future runs may
-  not upgrade in place; before uninstalling or upgrading, back up desired progress. A separately
-  managed persistent signing key is required and must be tested before a stable release. No
-  signing private keys are committed to Git.
+- The original Phase 7B APK has a temporary debug key. The stable Phase 7C release must
+  use the owner-managed key and pinned certificate; signing fails closed if either is missing
+  or mismatched. No signing private keys are committed to Git.
 
 ## Physical test gate (no live Gemini)
 - Install and open from launcher; no Chrome address bar; verify keyboard, safe insets and Back.
@@ -68,4 +113,6 @@ No cloud auth settings were changed.
   Chrome for Lumora itself; external sources and account recovery deliberately use a browser.
 
 Actual Android execution, source link behavior, recovery, notification behavior and data retention
-require physical testing. A debug signature and compilation are not proof of those behaviors.
+require physical testing. A verified release signature and compilation are not proof of those behaviors.
+Phase 7B passed the owner’s eleven phone checks; Phase 7C migration and a subsequent
+higher-version in-place upgrade still require separate physical tests.

@@ -1,10 +1,7 @@
-name: Lumora Android pilot
+name: Lumora Android stable pilot
 on:
   push:
     branches: [feature/lumora-android-pilot]
-    paths:
-      - 'android/**'
-      - '.github/workflows/lumora-android.yml'
   workflow_dispatch:
 
 permissions:
@@ -12,6 +9,8 @@ permissions:
 
 jobs:
   build:
+    # Do not expose signing credentials to dispatches from other branches.
+    if: github.ref == 'refs/heads/feature/lumora-android-pilot'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     defaults:
@@ -44,28 +43,24 @@ jobs:
       - name: Compile and verify Android app
         run: |
           result=0
-          ./gradlew --no-daemon --console=plain :app:assembleDebug :app:testDebugUnitTest :app:lintDebug || result=$?
+          ./gradlew --no-daemon --console=plain :app:assembleRelease :app:testReleaseUnitTest :app:lintRelease || result=$?
           if [[ "$result" != 0 ]]; then
-            report="app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
+            report="app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt"
             if [[ -f "$report" ]]; then cat "$report"; fi
           fi
           exit "$result"
 
-      - name: Verify debug APK signature and package
-        run: |
-          mkdir -p artifacts
-          cp app/build/outputs/apk/debug/app-debug.apk artifacts/lumora-pilot-v0.1.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs artifacts/lumora-pilot-v0.1.apk
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging artifacts/lumora-pilot-v0.1.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging artifacts/lumora-pilot-v0.1.apk | grep -F "name='com.lumora.pilot'"
-          cd artifacts
-          sha256sum lumora-pilot-v0.1.apk > SHA256SUMS.txt
-          printf '%s\n' "$GITHUB_SHA" > BUILD_COMMIT.txt
+      - name: Sign and verify stable release
+        env:
+          LUMORA_SIGNING_KEYSTORE_B64: ${{ secrets.LUMORA_SIGNING_KEYSTORE_B64 }}
+          LUMORA_SIGNING_PASSWORD: ${{ secrets.LUMORA_SIGNING_PASSWORD }}
+          LUMORA_SIGNING_CERT_SHA256: ${{ vars.LUMORA_SIGNING_CERT_SHA256 }}
+        run: bash scripts/sign-release.sh
 
-      - name: Upload installable private pilot APK
+      - name: Upload verified stable private pilot APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: lumora-pilot-android-debug
+          name: lumora-pilot-android-stable
           path: android/artifacts/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30

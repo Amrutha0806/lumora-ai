@@ -5,11 +5,11 @@ android {
     namespace = "com.lumora.pilot"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.lumora.pilot"
+        applicationId = "com.lumora.pilot.stable"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1-pilot"
+        versionCode = 2
+        versionName = "0.2-pilot"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

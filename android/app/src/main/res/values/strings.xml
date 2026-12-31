@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Lumora Pilot</string>
+    <string name="app_name">Lumora</string>
     <string name="loading">Opening Lumora…</string>
     <string name="unavailable">Lumora couldn’t connect</string>
     <string name="retry_description">Check your internet connection and try again. Saved device progress has not been deleted.</string>
@@ -8,7 +8,7 @@
     <string name="renderer_error">The app window closed unexpectedly. Tap Try again to reopen Lumora.</string>
     <string name="retry">Try again</string>
     <string name="recover_browser">Reset password in browser</string>
-    <string name="recover_explanation">Complete password recovery in your browser, then return to Lumora Pilot and sign in.</string>
+    <string name="recover_explanation">Complete password recovery in your browser, then return to Lumora and sign in.</string>
     <string name="no_browser">No browser is available to open this link.</string>
     <string name="link_blocked">Lumora blocked an unsupported link.</string>
 </resources>
