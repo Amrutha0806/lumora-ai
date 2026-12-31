@@ -146,6 +146,7 @@ test("Gemini adapter handles missing key, valid mock, malformed response and opt
   assert.deepEqual(await generateDeepBloomServer({ ...request, title: "different" }), {
     status: "fallback",
     reason: "unavailable",
+    diagnostic: "GEMINI_INVALID_JSON",
   });
 });
 test("GNews adapter normalizes URLs, deduplicates feed overlap, and caches responses", async (t) => {
@@ -272,7 +273,11 @@ test("chat uses latest turn and supplied refs, does not cache history, and handl
     async () =>
       new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "invalid" }] } }] })),
   );
-  assert.deepEqual(await generateChatServer(input), { status: "fallback", reason: "unavailable" });
+  assert.deepEqual(await generateChatServer(input), {
+    status: "fallback",
+    reason: "unavailable",
+    diagnostic: "GEMINI_INVALID_JSON",
+  });
 });
 
 test("meme safety avoids provider for sensitive stories; validates and caches original captions", async (t) => {
@@ -341,5 +346,83 @@ test("meme safety avoids provider for sensitive stories; validates and caches or
   assert.deepEqual(await generateMemeServer({ ...input, title: "Different telescope" }), {
     status: "fallback",
     reason: "unavailable",
+    diagnostic: "GEMINI_INVALID_SCHEMA",
   });
+});
+
+test("Helium uses minimal thinking and returns safe diagnostic codes without retries or sensitive details", async (t) => {
+  const { generateChatServer } = await import("../src/lib/api/gemini.server.ts");
+  const prior = { key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL };
+  t.after(() => {
+    if (prior.key === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prior.key;
+    if (prior.model === undefined) delete process.env.GEMINI_MODEL;
+    else process.env.GEMINI_MODEL = prior.model;
+  });
+  process.env.GEMINI_API_KEY = "mock-secret";
+  process.env.GEMINI_MODEL = "gemini-helium";
+  const input = {
+    messages: [{ role: "user", text: "Explain orbits" }],
+    stories: [],
+    style: "classic",
+    language: "English",
+    interests: [],
+    savedTopics: [],
+    perspective: false,
+  };
+  const mock = t.mock.method(globalThis, "fetch", async (url, opts) => {
+    assert.match(String(url), /gemini-helium:generateContent$/);
+    assert.deepEqual(JSON.parse(opts.body).generationConfig.thinkingConfig, {
+      thinkingLevel: "MINIMAL",
+    });
+    return Response.json({
+      candidates: [
+        {
+          content: {
+            parts: [
+              { thought: true, text: "not included" },
+              { text: JSON.stringify({ reply: "Orbit is continuous free fall.", references: [] }) },
+            ],
+          },
+        },
+      ],
+    });
+  });
+  let reservations = 0;
+  const reserve = async () => {
+    reservations++;
+    return true;
+  };
+  assert.equal((await generateChatServer(input, reserve)).status, "ai");
+  assert.equal(reservations, 1);
+  mock.mock.mockImplementation(async () => new Response("secret provider error", { status: 429 }));
+  assert.deepEqual(await generateChatServer(input, reserve), {
+    status: "fallback",
+    reason: "limit",
+    diagnostic: "GEMINI_HTTP_429",
+  });
+  mock.mock.mockImplementation(async () =>
+    Response.json({ candidates: [{ finishReason: "MAX_TOKENS" }] }),
+  );
+  assert.deepEqual(await generateChatServer(input, reserve), {
+    status: "fallback",
+    reason: "unavailable",
+    diagnostic: "GEMINI_OUTPUT_LIMIT",
+  });
+  mock.mock.mockImplementation(async () => {
+    throw new DOMException("sensitive details", "TimeoutError");
+  });
+  assert.deepEqual(await generateChatServer(input, reserve), {
+    status: "fallback",
+    reason: "unavailable",
+    diagnostic: "GEMINI_TIMEOUT",
+  });
+  assert.equal(reservations, 4);
+  assert.equal(mock.mock.callCount(), 4);
+  assert.deepEqual(await generateChatServer(input, async () => false), {
+    status: "fallback",
+    reason: "limit",
+    diagnostic: "LUMORA_QUOTA",
+  });
+  assert.equal(mock.mock.callCount(), 4);
 });

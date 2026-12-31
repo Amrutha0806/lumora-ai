@@ -122,9 +122,19 @@ export type ChatRequest = z.infer<typeof ChatRequestSchema>;
 export type ChatResponse = z.infer<typeof ChatResponseSchema>;
 export type MemeRequest = z.infer<typeof MemeRequestSchema>;
 export type MemeResponse = z.infer<typeof MemeResponseSchema>;
+export type GeminiDiagnostic =
+  | `GEMINI_HTTP_${number}`
+  | "GEMINI_TIMEOUT"
+  | "GEMINI_NETWORK"
+  | "GEMINI_OUTPUT_LIMIT"
+  | "GEMINI_OUTPUT_EMPTY"
+  | "GEMINI_INVALID_JSON"
+  | "GEMINI_INVALID_SCHEMA"
+  | "LUMORA_QUOTA";
 export type Unavailable = {
   status: "fallback";
   reason: "not-configured" | "unavailable" | "limit";
+  diagnostic?: GeminiDiagnostic;
 };
 export type ChatResult = { status: "ai"; chat: ChatResponse } | Unavailable;
 export type MemeResult = { status: "ai"; meme: MemeResponse } | Unavailable;

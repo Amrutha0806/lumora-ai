@@ -6,7 +6,12 @@ import { useLumora } from "@/lib/lumora-store";
 import { cn } from "@/lib/utils";
 import { providerLanguage, looksPrivate } from "@/lib/provider-policy";
 import { askLumi } from "@/lib/api/gemini.functions";
-import { storyContext, topInterests, type ChatInput } from "@/lib/lumi-intelligence";
+import {
+  storyContext,
+  topInterests,
+  type ChatInput,
+  type GeminiDiagnostic,
+} from "@/lib/lumi-intelligence";
 
 export const Route = createFileRoute("/_app/lumi")({ component: LumiTab });
 
@@ -17,6 +22,8 @@ interface Msg {
   text: string;
   sources?: Source[];
   fallback?: boolean;
+  live?: boolean;
+  diagnostic?: GeminiDiagnostic;
 }
 const INITIAL: Msg = {
   id: "welcome",
@@ -78,6 +85,7 @@ function LumiTab() {
       savedTopics: [...new Set(saved.map((b) => b.category))].slice(0, 5),
     };
     let reply: Msg;
+    let diagnostic: GeminiDiagnostic | undefined;
     try {
       if (
         isSampleRelease ||
@@ -91,15 +99,20 @@ function LumiTab() {
           id: crypto.randomUUID(),
           role: "lumi",
           text: result.chat.reply,
+          live: true,
           sources: result.sources,
         };
-      } else throw new Error("Lumi unavailable");
+      } else {
+        diagnostic = "diagnostic" in result ? result.diagnostic : undefined;
+        throw new Error("Lumi unavailable");
+      }
     } catch {
       const summary = /summari|today|updates/i.test(question);
       reply = {
         id: crypto.randomUUID(),
         role: "lumi",
         fallback: true,
+        diagnostic,
         text:
           summary && feedStatus !== "loading"
             ? (feedStatus === "demo"
@@ -116,7 +129,9 @@ function LumiTab() {
                 ? "Live AI is off. You can still explore your Blooms and their sources."
                 : looksPrivate(question)
                   ? "I won’t send private information to the AI service. Try a general news question instead."
-                  : "My developer-test AI is unavailable right now. You can still read the original sources.",
+                  : diagnostic === "LUMORA_QUOTA" || diagnostic === "GEMINI_HTTP_429"
+                    ? "The AI request limit has been reached. Please wait before trying again."
+                    : "My developer-test AI is unavailable right now. You can still read the original sources.",
       };
     } finally {
       busy.current = false;
@@ -175,9 +190,13 @@ function LumiTab() {
               )}
             >
               {m.text}
+              {m.live && <p className="mt-2 text-xs text-muted-foreground">Live AI · Gemini</p>}
               {m.fallback && (
                 <p className="mt-2 text-xs text-muted-foreground">
                   AI unavailable · local fallback
+                  {!isSampleRelease && m.diagnostic && (
+                    <span className="block">Developer diagnostic: {m.diagnostic}</span>
+                  )}
                 </p>
               )}
               {!!m.sources?.length && (
