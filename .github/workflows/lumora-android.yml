@@ -43,7 +43,7 @@ jobs:
       - name: Compile and verify Android app
         run: |
           result=0
-          ./gradlew --no-daemon --console=plain :app:assembleRelease :app:testReleaseUnitTest :app:lintRelease || result=$?
+          ./gradlew --no-daemon --console=plain :app:assembleRelease :app:testDebugUnitTest :app:lintRelease || result=$?
           if [[ "$result" != 0 ]]; then
             report="app/build/intermediates/lint_intermediate_text_report/release/lintReportRelease/lint-results-release.txt"
             if [[ -f "$report" ]]; then cat "$report"; fi
