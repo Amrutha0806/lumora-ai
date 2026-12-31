@@ -1,4 +1,28 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { useQuery } from "@tanstack/react-query";
+import { TODAY_BLOOMS, type Bloom } from "./blooms";
+import { createBloomFromNews } from "../services/aiService";
+import { getTodayNews } from "../services/newsService";
+import { dailyDeck, rankBlooms } from "./news-ranking";
+import { profileStorageKey, PreferencesSchema } from "./account-backup";
+import { recommendationScores } from "./lumi-intelligence";
+import {
+  EMPTY_INTERESTS,
+  localDay,
+  recordOpen,
+  recordRead,
+  rollDay,
+  toggleSaved,
+  type LearningProgress,
+} from "./learning-progress";
 
 export type Palette = "sakura" | "ocean" | "cosmic" | "nature";
 export type Purpose = "career" | "world" | "smarter" | "build" | "exploring";
@@ -6,7 +30,7 @@ export type LearningStyle = "classic" | "fun" | "deep" | "professional";
 export type NotifyTime = "morning" | "afternoon" | "night" | "custom";
 export type LocationMode = "auto" | "manual" | "global";
 
-export interface Prefs {
+export interface Prefs extends LearningProgress {
   onboarded: boolean;
   palette: Palette;
   purpose: Purpose | null;
@@ -20,20 +44,7 @@ export interface Prefs {
   locationLabel?: string;
   notifyTime: NotifyTime;
   customTime?: string;
-  savedBlooms: string[];
-  interests: {
-  ai: number;
-  science: number;
-  business: number;
-  world: number;
-  technology: number;
-  career: number;
-};
-  completedToday: number;
-  streak: number;
-  lastBloomDate?: string;
 }
-
 const DEFAULT_PREFS: Prefs = {
   onboarded: false,
   palette: "sakura",
@@ -45,65 +56,178 @@ const DEFAULT_PREFS: Prefs = {
   location: "global",
   notifyTime: "morning",
   savedBlooms: [],
-  interests: {
-  ai: 0,
-  science: 0,
-  business: 0,
-  world: 0,
-  technology: 0,
-  career: 0,
-},
+  savedDetails: {},
+  interests: EMPTY_INTERESTS,
+  openedIds: [],
+  readIds: [],
   completedToday: 0,
   streak: 0,
 };
 
-const KEY = "lumora.prefs.v1";
-
 type Ctx = {
   prefs: Prefs;
+  hydrated: boolean;
   update: (patch: Partial<Prefs>) => void;
   reset: () => void;
+  replacePrefs: (prefs: Prefs) => void;
+  blooms: Bloom[];
+  allBlooms: Bloom[];
+  saved: Bloom[];
+  feedStatus: "loading" | "live" | "demo";
+  refreshFeed: () => void;
+  markOpened: (bloom: Bloom) => void;
+  markRead: (bloom: Bloom) => void;
+  toggleSave: (bloom: Bloom) => void;
 };
-
 const StoreCtx = createContext<Ctx | null>(null);
 
-export function LumoraProvider({ children }: { children: ReactNode }) {
+export function LumoraProvider({ children, userId }: { children: ReactNode; userId?: string }) {
+  const KEY = profileStorageKey(userId);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [hydrated, setHydrated] = useState(false);
-
+  const [day, setDay] = useState("");
+  const [region, setRegion] = useState("");
   useEffect(() => {
+    const today = localDay();
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) setPrefs({ ...DEFAULT_PREFS, ...JSON.parse(raw) });
-    } catch {}
+      if (raw) {
+        const old = JSON.parse(raw) as Partial<Prefs>;
+        const details = { ...(old.savedDetails ?? {}) };
+        for (const b of TODAY_BLOOMS)
+          if (old.savedBlooms?.includes(b.id) && !details[b.id]) details[b.id] = b;
+        setPrefs(
+          rollDay(
+            {
+              ...DEFAULT_PREFS,
+              ...old,
+              interests: { ...EMPTY_INTERESTS, ...old.interests },
+              savedDetails: details,
+            },
+            today,
+          ),
+        );
+      } else setPrefs(rollDay(DEFAULT_PREFS, today));
+    } catch {
+      setPrefs(rollDay(DEFAULT_PREFS, today));
+    }
+    setDay(today);
     setHydrated(true);
   }, []);
-
   useEffect(() => {
     if (!hydrated) return;
-    try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {}
-    if (typeof document !== "undefined") {
-      document.documentElement.setAttribute("data-palette", prefs.palette);
+    const timer = setInterval(() => {
+      const today = localDay();
+      setDay(today);
+      setPrefs((p) => rollDay(p, today));
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [hydrated]);
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(prefs));
+    } catch {
+      /* Storage may be disabled. */
     }
+    document.documentElement.setAttribute("data-palette", prefs.palette);
   }, [prefs, hydrated]);
+  useEffect(() => {
+    const timeout = setTimeout(
+      () =>
+        setRegion(
+          prefs.location === "global" ? "" : (prefs.locationLabel ?? "").trim().slice(0, 80),
+        ),
+      900,
+    );
+    return () => clearTimeout(timeout);
+  }, [prefs.location, prefs.locationLabel]);
 
-  const value = useMemo<Ctx>(() => ({
-    prefs,
-    update: (patch) =>
-  setPrefs((p) => ({
-    ...p,
-    ...patch,
-    interests: {
-      ...p.interests,
-      ...patch.interests,
-    },
-  })),
-    reset: () => setPrefs(DEFAULT_PREFS),
-  }), [prefs]);
+  const query = useQuery({
+    queryKey: ["daily-news", day, prefs.primaryLanguage, region],
+    queryFn: () => getTodayNews({ language: prefs.primaryLanguage, region: region || undefined }),
+    enabled: hydrated && prefs.onboarded && !!day,
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const feedStatus =
+    !hydrated || (prefs.onboarded && query.isPending)
+      ? "loading"
+      : query.data?.length
+        ? "live"
+        : "demo";
+  const scores = useMemo(
+    () => recommendationScores(prefs),
+    [prefs.interests, prefs.purpose, prefs.careerField],
+  );
+  const allBlooms = useMemo(
+    () =>
+      rankBlooms(
+        query.data?.length
+          ? query.data.map((a) => createBloomFromNews(a, prefs.interests))
+          : TODAY_BLOOMS,
+        scores,
+      ),
+    [query.data, prefs.interests, scores],
+  );
+  const blooms = useMemo(() => dailyDeck(allBlooms, scores), [allBlooms, scores]);
+  const saved = useMemo(
+    () =>
+      prefs.savedBlooms.flatMap((id) => {
+        const b =
+          prefs.savedDetails[id] ??
+          allBlooms.find((b) => b.id === id) ??
+          TODAY_BLOOMS.find((b) => b.id === id);
+        return b ? [b] : [];
+      }),
+    [prefs.savedBlooms, prefs.savedDetails, allBlooms],
+  );
+  const markOpened = useCallback(
+    (bloom: Bloom) => setPrefs((p) => recordOpen(p, bloom, localDay())),
+    [],
+  );
+  const markRead = useCallback(
+    (bloom: Bloom) => setPrefs((p) => recordRead(p, bloom, localDay())),
+    [],
+  );
+  const toggleSave = useCallback((bloom: Bloom) => setPrefs((p) => toggleSaved(p, bloom)), []);
+  const update = useCallback(
+    (patch: Partial<Prefs>) =>
+      setPrefs((p) => ({ ...p, ...patch, interests: { ...p.interests, ...patch.interests } })),
+    [],
+  );
+  const reset = useCallback(() => setPrefs(rollDay(DEFAULT_PREFS, localDay())), []);
+  const replacePrefs = useCallback(
+    (value: Prefs) => setPrefs(rollDay(PreferencesSchema.parse(value), localDay())),
+    [],
+  );
+  const refreshFeed = () => {
+    void query.refetch();
+  };
 
-  return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
+  return (
+    <StoreCtx.Provider
+      value={{
+        prefs,
+        hydrated,
+        update,
+        reset,
+        replacePrefs,
+        blooms,
+        allBlooms,
+        saved,
+        feedStatus,
+        refreshFeed,
+        markOpened,
+        markRead,
+        toggleSave,
+      }}
+    >
+      {children}
+    </StoreCtx.Provider>
+  );
 }
-
 export function useLumora() {
   const ctx = useContext(StoreCtx);
   if (!ctx) throw new Error("useLumora must be used inside LumoraProvider");

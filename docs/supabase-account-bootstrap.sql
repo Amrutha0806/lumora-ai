@@ -1,0 +1,4 @@
+-- Superseded by the ordered migrations in supabase/migrations/.
+-- Do not create a second backup table or rerun migrations against the live project.
+-- 1. 20261227161358_create_lumora_profiles_with_rls.sql
+-- 2. 20261227162723_version_lumora_profiles.sql

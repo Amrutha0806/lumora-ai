@@ -1,0 +1,17 @@
+-- MANUAL ACTIVATION ONLY. Never include this in a migration.
+-- Requires pg_cron, pg_net and two Vault secrets created in the dashboard:
+-- lumora_push_function_url (exact HTTPS deployed function URL)
+-- lumora_push_cron_secret (same private token as Edge LUMORA_PUSH_CRON_SECRET)
+-- Enable only after the stable origin and restricted live pilot have been tested.
+select cron.schedule('lumora-push-reminders', '*/5 * * * *', $job$
+  select net.http_post(
+    url := u.decrypted_secret,
+    headers := jsonb_build_object('Content-Type','application/json',
+                                  'x-lumora-cron-secret',s.decrypted_secret),
+    body := '{}'::jsonb,
+    timeout_milliseconds := 90000
+  )
+  from vault.decrypted_secrets u, vault.decrypted_secrets s
+  where u.name = 'lumora_push_function_url' and s.name = 'lumora_push_cron_secret'
+$job$);
+-- Stop immediately: select cron.unschedule('lumora-push-reminders');

@@ -1,0 +1,16 @@
+{
+  "id": "/",
+  "name": "Lumora — Your knowledge companion",
+  "short_name": "Lumora",
+  "description": "A calm place where curiosity grows. Discover daily news with Lumi.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fdf4ee",
+  "theme_color": "#f7e6e8",
+  "icons": [
+    { "src": "/icons/lumi-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/lumi-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ],
+  "prefer_related_applications": false
+}

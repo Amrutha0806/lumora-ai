@@ -12,6 +12,10 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LumoraProvider } from "../lib/lumora-store";
+import { AccountProvider } from "../lib/account-auth";
+import { DailyReminderProvider } from "../components/DailyReminder";
+import { getAuthUser } from "../lib/auth.functions";
+import { accountRequired } from "../lib/supabase-config";
 
 function NotFoundComponent() {
   return (
@@ -35,7 +39,7 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
   console.error(error);
   const router = useRouter();
   useEffect(() => {
@@ -74,25 +78,38 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: async () => ({ authUser: accountRequired ? await getAuthUser() : null }),
+  headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Lumora ✨ Your knowledge companion" },
-      { name: "description", content: "A calm, personalized AI knowledge companion. Stay curious with Lumi." },
+      {
+        name: "description",
+        content: "A calm, personalized AI knowledge companion. Stay curious with Lumi.",
+      },
       { name: "author", content: "Lumora" },
       { name: "theme-color", content: "#f7e6e8" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
       { property: "og:title", content: "Lumora ✨" },
       { property: "og:description", content: "A calm, personalized AI knowledge companion." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
+      { property: "og:image", content: "/icons/lumi-512.png" },
+      { name: "twitter:image", content: "/icons/lumi-512.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", href: "/icons/lumi-192.png", type: "image/png" },
+      { rel: "apple-touch-icon", href: "/icons/lumi-192.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -116,14 +133,38 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
+  const { queryClient, authUser } = Route.useRouteContext();
+  useEffect(() => {
+    const capture = (event: Event) => {
+      event.preventDefault();
+      window.lumoraInstallPrompt = event as NonNullable<Window["lumoraInstallPrompt"]>;
+      window.dispatchEvent(new CustomEvent("lumora-install-ready", { detail: event }));
+    };
+    const clear = () => {
+      window.lumoraInstallPrompt = undefined;
+    };
+    window.addEventListener("beforeinstallprompt", capture);
+    window.addEventListener("appinstalled", clear);
+    if (import.meta.env.PROD && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        // Keep online reading functional on restricted browsers.
+      });
+    }
+    return () => {
+      window.removeEventListener("beforeinstallprompt", capture);
+      window.removeEventListener("appinstalled", clear);
+    };
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <LumoraProvider>
-        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
-      </LumoraProvider>
+      <AccountProvider user={authUser}>
+        <LumoraProvider key={authUser?.id ?? "guest"} userId={authUser?.id}>
+          <DailyReminderProvider>
+            <Outlet />
+          </DailyReminderProvider>
+        </LumoraProvider>
+      </AccountProvider>
     </QueryClientProvider>
   );
 }
