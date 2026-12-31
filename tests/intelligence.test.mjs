@@ -361,6 +361,10 @@ test("Helium uses minimal thinking and returns safe diagnostic codes without ret
   });
   process.env.GEMINI_API_KEY = "mock-secret";
   process.env.GEMINI_MODEL = "gemini-helium";
+  const timeout = t.mock.method(AbortSignal, "timeout", (ms) => {
+    assert.equal(ms, 60_000);
+    return new AbortController().signal;
+  });
   const input = {
     messages: [{ role: "user", text: "Explain orbits" }],
     stories: [],
@@ -419,10 +423,24 @@ test("Helium uses minimal thinking and returns safe diagnostic codes without ret
   });
   assert.equal(reservations, 4);
   assert.equal(mock.mock.callCount(), 4);
+  mock.mock.mockImplementation(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => {
+      throw new DOMException("body timeout", "AbortError");
+    },
+  }));
+  assert.deepEqual(await generateChatServer(input, reserve), {
+    status: "fallback",
+    reason: "unavailable",
+    diagnostic: "GEMINI_TIMEOUT",
+  });
+  assert.equal(mock.mock.callCount(), 5);
+  assert.equal(timeout.mock.callCount(), 5);
   assert.deepEqual(await generateChatServer(input, async () => false), {
     status: "fallback",
     reason: "limit",
     diagnostic: "LUMORA_QUOTA",
   });
-  assert.equal(mock.mock.callCount(), 4);
+  assert.equal(mock.mock.callCount(), 5);
 });

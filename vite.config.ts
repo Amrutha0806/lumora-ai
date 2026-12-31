@@ -8,7 +8,17 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
   // Vercel needs a real server bundle, not Vite’s local preview output.
-  ...(process.env.LUMORA_DEPLOY_TARGET === "vercel" ? { nitro: { preset: "vercel" } } : {}),
+  ...(process.env.LUMORA_DEPLOY_TARGET === "vercel"
+    ? {
+        nitro: {
+          preset: "vercel",
+          // Give the 60s pilot provider deadline room for authentication and serialization.
+          ...(process.env.VITE_LUMORA_RELEASE_CHANNEL === "pilot"
+            ? { vercel: { functions: { maxDuration: 90 } } }
+            : {}),
+        },
+      }
+    : {}),
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

@@ -41,6 +41,7 @@ function LumiTab() {
   const [msgs, setMsgs] = useState<Msg[]>([INITIAL]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
+  const [slowReply, setSlowReply] = useState(false);
   const [adultDeveloperConsent, setAdultDeveloperConsent] = useState(false);
   const busy = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -51,6 +52,15 @@ function LumiTab() {
         : "smooth",
     });
   }, [msgs, typing]);
+
+  useEffect(() => {
+    if (!typing) {
+      setSlowReply(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowReply(true), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [typing]);
 
   async function send(text: string) {
     const question = text.trim().slice(0, 900);
@@ -131,7 +141,9 @@ function LumiTab() {
                   ? "I won’t send private information to the AI service. Try a general news question instead."
                   : diagnostic === "LUMORA_QUOTA" || diagnostic === "GEMINI_HTTP_429"
                     ? "The AI request limit has been reached. Please wait before trying again."
-                    : "My developer-test AI is unavailable right now. You can still read the original sources.",
+                    : diagnostic === "GEMINI_TIMEOUT"
+                      ? "Gemini took too long to respond. Nothing in your Garden has changed; try again later."
+                      : "My developer-test AI is unavailable right now. You can still read the original sources.",
       };
     } finally {
       busy.current = false;
@@ -225,7 +237,11 @@ function LumiTab() {
               className="glass rounded-2xl rounded-tl-sm px-4 py-3 flex items-center gap-2"
             >
               <span className="h-2 w-2 rounded-full bg-primary animate-sparkle" />
-              <span className="text-xs text-muted-foreground">Lumi is thinking…</span>
+              <span className="text-xs text-muted-foreground">
+                {slowReply
+                  ? "Still waiting for Gemini… no need to send again."
+                  : "Lumi is thinking…"}
+              </span>
             </div>
           </div>
         )}

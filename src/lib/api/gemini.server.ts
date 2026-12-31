@@ -40,8 +40,11 @@ async function askJson(system: string, input: unknown, reserve?: Reserve): Promi
   // Shared best-effort instance cap across deep explanations, chat and memes.
   if (calls >= 40 || (reserve && !(await reserve(1)))) return failure("LUMORA_QUOTA", "limit");
   calls++;
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  // Allow the selected private pilot model one bounded attempt, not a retry.
+  const signal = AbortSignal.timeout(model === "gemini-helium" ? 60_000 : 25_000);
+  const start = performance.now();
   try {
-    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
     const res = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" +
         encodeURIComponent(model) +
@@ -49,7 +52,7 @@ async function askJson(system: string, input: unknown, reserve?: Reserve): Promi
       {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        signal: AbortSignal.timeout(25000),
+        signal,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: "user", parts: [{ text: JSON.stringify(input) }] }],
@@ -63,6 +66,12 @@ async function askJson(system: string, input: unknown, reserve?: Reserve): Promi
         }),
       },
     );
+    console.info(
+      "[lumora:gemini] response headers",
+      res.status,
+      Math.round(performance.now() - start),
+      "ms",
+    );
     if (!res.ok)
       return failure(`GEMINI_HTTP_${res.status}`, res.status === 429 ? "limit" : "unavailable");
     let output: {
@@ -73,7 +82,12 @@ async function askJson(system: string, input: unknown, reserve?: Reserve): Promi
     };
     try {
       output = await res.json();
-    } catch {
+    } catch (error) {
+      if (
+        signal.aborted ||
+        (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name))
+      )
+        return failure("GEMINI_TIMEOUT");
       return failure("GEMINI_INVALID_JSON");
     }
     const candidate = output?.candidates?.[0];
@@ -99,7 +113,8 @@ async function askJson(system: string, input: unknown, reserve?: Reserve): Promi
     }
   } catch (error) {
     return failure(
-      error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
+      signal.aborted ||
+        (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError"))
         ? "GEMINI_TIMEOUT"
         : "GEMINI_NETWORK",
     );
