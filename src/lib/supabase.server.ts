@@ -1,3 +1,6 @@
+import process from "node:process";
+import { isPrivatePilot } from "./release-channel";
+import { verifiedPilotIdentity } from "./pilot-access";
 import { createServerClient } from "@supabase/ssr";
 import {
   getCookies,
@@ -23,10 +26,15 @@ export function getSupabaseServerClient() {
   });
 }
 
-export async function verifiedAuthUser() {
+export async function verifiedAuthUser(requirePilot = false) {
   const supabase = getSupabaseServerClient();
   if (!supabase) return null;
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return null;
+  if (
+    (isPrivatePilot || requirePilot) &&
+    !verifiedPilotIdentity(data.user, process.env.LUMORA_PILOT_USER_IDS)
+  )
+    return null;
   return { id: data.user.id, email: data.user.email ?? null };
 }

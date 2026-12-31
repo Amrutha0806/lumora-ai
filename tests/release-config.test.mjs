@@ -22,10 +22,10 @@ test("demo is intentionally account-free and provider/push disabled even with in
 });
 test("beta rejects incomplete or non-public credentials, but retains valid public auth config", () => {
   const options = { LUMORA_RELEASE_CHANNEL: "beta", VITE_SUPABASE_URL: "https://test.supabase.co" };
-  assert.throws(() => releaseEnvironment(options), /Beta requires/);
+  assert.throws(() => releaseEnvironment(options), /Beta or pilot requires/);
   assert.throws(
     () => releaseEnvironment({ ...options, VITE_SUPABASE_PUBLISHABLE_KEY: "sb_secret_example" }),
-    /Beta requires/,
+    /Beta or pilot requires/,
   );
   const valid = releaseEnvironment({
     ...options,
@@ -38,7 +38,7 @@ test("beta rejects incomplete or non-public credentials, but retains valid publi
 test("release rejects unsupported channels and browser-exposed private provider keys", () => {
   assert.throws(
     () => releaseEnvironment({ LUMORA_RELEASE_CHANNEL: "production" }),
-    /must be demo or beta/,
+    /must be demo, beta or pilot/,
   );
   assert.throws(
     () => releaseEnvironment({ VITE_GNEWS_API_KEY: "fixture" }),
@@ -48,4 +48,29 @@ test("release rejects unsupported channels and browser-exposed private provider 
     () => releaseEnvironment({ VITE_SUPABASE_SERVICE_ROLE_KEY: "fixture" }),
     /Remove browser-exposed/,
   );
+});
+
+test("hosted pilot is explicit, requires public auth configuration and does not enable runtime switches by default", () => {
+  const options = {
+    LUMORA_RELEASE_CHANNEL: "pilot",
+    VITE_SUPABASE_URL: "https://test.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_example",
+  };
+  assert.throws(() => releaseEnvironment({ LUMORA_RELEASE_CHANNEL: "pilot" }), /requires/);
+  const inactive = releaseEnvironment(options);
+  assert.equal(inactive.VITE_LUMORA_RELEASE_CHANNEL, "pilot");
+  assert.equal(inactive.LUMORA_LIVE_PILOT, "0");
+  assert.equal(inactive.LUMORA_GEMINI_DEVELOPER_TEST, "0");
+  const active = releaseEnvironment({
+    ...options,
+    LUMORA_LIVE_PILOT: "1",
+    LUMORA_GNEWS_PILOT: "1",
+    VITE_LUMORA_PUSH_ORIGIN: "https://example.com",
+    VITE_LUMORA_PUSH_PUBLIC_KEY: "test",
+  });
+  assert.equal(active.LUMORA_LIVE_PILOT, "1");
+  assert.equal(active.LUMORA_GNEWS_PILOT, "1");
+  assert.equal(active.LUMORA_GEMINI_DEVELOPER_TEST, "0");
+  assert.equal(active.VITE_LUMORA_PUSH_ORIGIN, "");
+  assert.equal(active.VITE_LUMORA_PUSH_PUBLIC_KEY, "");
 });

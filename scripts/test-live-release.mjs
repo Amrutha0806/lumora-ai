@@ -4,7 +4,7 @@ const url = new URL(process.argv[2]);
 const channel = process.argv[3] ?? "demo";
 assert.equal(url.protocol, "https:");
 assert.equal(url.origin + "/", url.href, "Provide the deployment origin, not a subpage");
-assert.ok(["demo", "beta"].includes(channel));
+assert.ok(["demo", "beta", "pilot"].includes(channel));
 const origin = url.origin;
 const paths = [
   "/",
@@ -26,7 +26,7 @@ for (const path of paths) {
     signal: AbortSignal.timeout(15000),
   });
   const authPage = ["/login", "/auth/callback", "/about"].includes(path);
-  const protectedPage = path === "/reset-password" || (channel === "beta" && !authPage);
+  const protectedPage = path === "/reset-password" || (channel !== "demo" && !authPage);
   if (protectedPage) {
     assert.ok([302, 303, 307, 308].includes(r.status), path + " " + r.status);
     assert.equal(new URL(r.headers.get("location"), origin).origin, origin, path);

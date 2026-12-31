@@ -1,6 +1,8 @@
 import { createFileRoute, redirect, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { accountConfigured, accountRequired } from "@/lib/supabase-config";
+import { isPrivatePilot } from "@/lib/release-channel";
+import { getAuthUser } from "@/lib/auth.functions";
 import { Lumi } from "@/components/Lumi";
 import { requireBrowserSupabase } from "@/lib/supabase-client";
 
@@ -42,6 +44,7 @@ function Login() {
         if (authError) throw authError;
         setMessage("If this address has an account, check your email for a password reset link.");
       } else if (mode === "signup") {
+        if (isPrivatePilot) throw Error("Private pilot does not offer signup");
         const { data, error: authError } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -57,6 +60,13 @@ function Login() {
           password,
         });
         if (authError) throw authError;
+        if (isPrivatePilot && !(await getAuthUser())) {
+          await supabase.auth.signOut({ scope: "local" });
+          setError(
+            "This account is not approved for the private developer pilot. Check email confirmation or contact the project owner.",
+          );
+          return;
+        }
         window.location.replace("/");
       }
     } catch {
@@ -109,7 +119,9 @@ function Login() {
               ? "Create your personal knowledge garden."
               : mode === "forgot"
                 ? "We'll send a secure link to your email."
-                : "Sign in to your little corner of curiosity."}
+                : isPrivatePilot
+                  ? "Private developer pilot · approved, verified accounts only."
+                  : "Sign in to your little corner of curiosity."}
           </p>
         </div>
         <form onSubmit={submit} className="glass rounded-3xl p-6 shadow-soft w-full space-y-4">
@@ -174,14 +186,16 @@ function Login() {
             </button>
           )}
         </form>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => changeMode(mode === "login" ? "signup" : "login")}
-          className="text-sm font-medium text-primary"
-        >
-          {mode === "login" ? "New here? Create an account" : "Back to sign in"}
-        </button>
+        {(!isPrivatePilot || mode !== "login") && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => changeMode(mode === "login" ? "signup" : "login")}
+            className="text-sm font-medium text-primary"
+          >
+            {mode === "login" ? "New here? Create an account" : "Back to sign in"}
+          </button>
+        )}
         <Link to="/about" className="text-xs text-muted-foreground underline">
           About &amp; privacy
         </Link>

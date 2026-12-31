@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pilotAllowlist } from "./pilot-access.ts";
 import { DeepRequestSchema } from "./deep-bloom.ts";
 import {
   supportedLanguage,
@@ -59,17 +60,13 @@ export type MemeInput = z.infer<typeof MemeInputSchema>;
 export const Fallback = { status: "fallback", reason: "unavailable" } as const;
 export const Disabled = { status: "fallback", reason: "not-configured" } as const;
 export type Provider = "gnews" | "gemini";
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function cap(value: string | undefined, fallback: number, max: number): number {
   if (value === undefined || value === "") return fallback;
   if (!/^\d+$/.test(value)) return 0;
   return Math.min(Number(value), max);
 }
 export function pilotPolicy(env: Record<string, string | undefined>, provider: Provider) {
-  const allowed = (env.LUMORA_PILOT_USER_IDS ?? "")
-    .split(",")
-    .map((v) => v.trim().toLowerCase())
-    .filter((v) => uuid.test(v));
+  const allowed = pilotAllowlist(env.LUMORA_PILOT_USER_IDS);
   const enabled =
     env.LUMORA_LIVE_PILOT === "1" &&
     allowed.length > 0 &&
