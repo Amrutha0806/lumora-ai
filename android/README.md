@@ -1,0 +1,71 @@
+# Lumora Pilot — Android Phase 7B
+
+An independently installed Android APK using the existing Lumora React interface in a
+native Android WebView. This is a private developer prototype, not a full native
+reimplementation or a public/Play Store release.
+
+## Build and install
+
+Push the reviewed feature branch `feature/lumora-android-pilot`. Its workflow compiles the
+APK with Android SDK 36, runs policy unit tests and Android lint, verifies the debug signature
+and package, and uploads `lumora-pilot-android-debug` (APK, SHA-256 and commit). No local SDK,
+payment, provider credentials or Vercel configuration changes are needed. The same checked-in
+Gradle wrapper can run from an Android-enabled Codespace. Install the resulting APK on the
+owner's Android device using Android's normal per-source install permission. Open **Lumora
+Pilot** from the launcher. Keep the current PWA installed.
+
+## Data and accounts
+
+The APK connects only to the existing private HTTPS origin
+`https://project-ticrr.vercel.app/`. It has a separate app sandbox from Chrome/PWA, so do
+not expect an existing browser session, progress or theme to appear automatically.
+1. On the existing PWA, sign in and back up your latest desired progress in Me.
+2. Launch the APK and authenticate with your existing approved verified email/password.
+3. Complete initial preferences as necessary, then Me → Restore from cloud → Confirm restore.
+   Never overwrite an existing good cloud backup from the fresh APK.
+4. The APK continues using the same explicit backup/restore mechanism, not automatic sync.
+5. Sign-out, quota, consent, approved-account admission and provider access remain enforced
+   by the existing web app/backend. No Gemini requests are needed for this gate.
+
+Email verification/recovery PKCE is browser-context-specific. Initial signup is disabled
+in the private pilot. For password recovery, use the native **Reset password in browser**
+button on the sign-in screen and start/complete the whole flow in that browser. Then sign in
+again in the APK. Do not start recovery inside the WebView or copy confirmation codes/links
+into the app. Verified App Links and direct in-app email callbacks are intentionally deferred.
+No cloud auth settings were changed.
+
+## Security boundaries
+
+- Only the exact developer pilot HTTPS host (default HTTPS port) loads as a main WebView page.
+  User-initiated external HTTPS links are passed to the system browser; unsafe schemes,
+  unexpected redirects, credential-bearing authorities and unrelated subframe navigations are blocked.
+- No injected JavaScript bridge, file/content URL access, insecure TLS override, cleartext
+  traffic, geolocation permission, microphone/camera permission, downloaded-file access,
+  native notification permission or push service. JS/DOM storage are enabled only to support
+  the existing web UI.
+- Device backups/transfers disabled for the native sandbox; cloud backup stays explicit.
+- WebView renderer termination and network errors return to a native retry screen. The wrapper
+  does not cache private authenticated HTML itself. Cold offline access still needs the existing
+  web offline handling and authentication.
+- The PWA is unchanged. Its install/reminder copy may still appear in the APK; system Web Push,
+  closed-app reminders and native location detection are not implemented. Use Global location
+  and in-app reminders for this initial gate.
+- The pilot debug APK is signed with a CI-generated **temporary debug key**. Future runs may
+  not upgrade in place; before uninstalling or upgrading, back up desired progress. A separately
+  managed persistent signing key is required and must be tested before a stable release. No
+  signing private keys are committed to Git.
+
+## Physical test gate (no live Gemini)
+- Install and open from launcher; no Chrome address bar; verify keyboard, safe insets and Back.
+- Sign in with existing verified account. Try sign-out; Back must not expose prior account data.
+- Restore the cloud backup explicitly; confirm saved Blooms, theme, reading history.
+- All five tabs, Bloom reader, save/unsave, sample/local Lumi reply with adult consent unchecked.
+- Leave app and reopen; ensure session/preferences persist. Tap a legitimate source link: system
+  browser should open, Back should return to Lumora. Do not use private or live AI queries.
+- Airplane mode while open, cold relaunch and recovery after reconnect; no deletion of progress.
+- Confirm password reset button opens browser login (do not trigger unnecessary email recovery).
+- Android's current System WebView must be installed/enabled. This APK does not require opening
+  Chrome for Lumora itself; external sources and account recovery deliberately use a browser.
+
+Actual Android execution, source link behavior, recovery, notification behavior and data retention
+require physical testing. A debug signature and compilation are not proof of those behaviors.

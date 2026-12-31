@@ -1,0 +1,382 @@
+package com.lumora.pilot;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.graphics.Insets;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.net.http.SslError;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
+import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebBackForwardList;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+
+/**
+ * A small Android shell for the existing HTTPS Lumora private pilot.
+ * The actual learning UI and account checks remain on the existing server.
+ */
+public final class MainActivity extends Activity {
+    private static final int CREAM = 0xfffdf4ee;
+    private static final int INK = 0xff49354a;
+    private static final int ACCENT = 0xff854c86;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private FrameLayout content;
+    private LinearLayout overlay;
+    private TextView heading;
+    private TextView detail;
+    private ProgressBar spinner;
+    private Button retry;
+    private Button recover;
+    private WebView web;
+    private boolean loading;
+    private boolean failed;
+    private int generation;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        // A launcher intent carries no trusted navigation data. Never read data/extras as a URL.
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(CREAM);
+        setContentView(root);
+        configureInsets(root);
+
+        content = new FrameLayout(this);
+        root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
+        recover = new Button(this);
+        recover.setText(R.string.recover_browser);
+        recover.setAllCaps(false);
+        recover.setTextColor(ACCENT);
+        recover.setBackgroundColor(CREAM);
+        recover.setVisibility(View.GONE);
+        recover.setOnClickListener(v -> {
+            Toast.makeText(this, R.string.recover_explanation, Toast.LENGTH_LONG).show();
+            openBrowser(OriginPolicy.HOME + "login");
+        });
+        root.addView(recover, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        overlay = new LinearLayout(this);
+        overlay.setOrientation(LinearLayout.VERTICAL);
+        overlay.setGravity(Gravity.CENTER);
+        overlay.setPadding(dp(28), dp(20), dp(28), dp(20));
+        overlay.setBackgroundColor(CREAM);
+        ImageView mascot = new ImageView(this);
+        mascot.setImageResource(R.mipmap.ic_launcher);
+        mascot.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        overlay.addView(mascot, new LinearLayout.LayoutParams(dp(96), dp(96)));
+        heading = new TextView(this);
+        heading.setGravity(Gravity.CENTER);
+        heading.setTextColor(INK);
+        heading.setTextSize(21);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        addCentered(heading, dp(12));
+        spinner = new ProgressBar(this);
+        overlay.addView(spinner, new LinearLayout.LayoutParams(dp(28), dp(28)));
+        detail = new TextView(this);
+        detail.setTextColor(INK);
+        detail.setGravity(Gravity.CENTER);
+        detail.setTextSize(15);
+        addCentered(detail, dp(12));
+        retry = new Button(this);
+        retry.setText(R.string.retry);
+        retry.setAllCaps(false);
+        retry.setOnClickListener(v -> startHome());
+        addCentered(retry, dp(16));
+        content.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
+        startHome();
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void addCentered(View view, int margin) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = margin;
+        overlay.addView(view, lp);
+    }
+
+    private void configureInsets(View root) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsAppearance(
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                    WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);
+            }
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                Insets system = insets.getInsets(WindowInsets.Type.systemBars()
+                        | WindowInsets.Type.displayCutout());
+                Insets keyboard = insets.getInsets(WindowInsets.Type.ime());
+                view.setPadding(system.left, system.top, system.right,
+                        Math.max(system.bottom, keyboard.bottom));
+                return insets;
+            });
+            root.requestApplyInsets();
+        }
+        // On API 26–29 the default decor plus adjustResize handles the system bars and IME.
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private WebView createWebView() {
+        WebView view = new WebView(this);
+        view.setBackgroundColor(CREAM);
+        WebSettings settings = view.getSettings();
+        // The developer-owned React UI needs JS and DOM storage. No addJavascriptInterface,
+        // file/content URLs, credential bridge, or arbitrary external origin inside this WebView.
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setSafeBrowsingEnabled(true);
+        settings.setSupportMultipleWindows(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setGeolocationEnabled(false);
+        settings.setMediaPlaybackRequiresUserGesture(true);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setUserAgentString(settings.getUserAgentString() + " LumoraAndroidPilot/1");
+        WebView.setWebContentsDebuggingEnabled(false);
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, false);
+        view.setWebViewClient(new PilotClient());
+        view.setWebChromeClient(new WebChromeClient() {
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                request.deny();
+            }
+            @Override public void onGeolocationPermissionsShowPrompt(
+                    String origin, GeolocationPermissions.Callback callback) {
+                callback.invoke(origin, false, false);
+            }
+        });
+        // External files are not downloaded to the device by the embedded app.
+        view.setDownloadListener((url, userAgent, disposition, mimeType, length) ->
+                Toast.makeText(this, R.string.link_blocked, Toast.LENGTH_SHORT).show());
+        return view;
+    }
+
+    private final class PilotClient extends WebViewClient {
+        @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            String url = request.getUrl().toString();
+            OriginPolicy.Navigation action =
+                    OriginPolicy.navigation(url, request.isForMainFrame(), request.hasGesture());
+            if (action == OriginPolicy.Navigation.INTERNAL) return false;
+            if (action == OriginPolicy.Navigation.EXTERNAL_BROWSER) openBrowser(url);
+            else if (request.isForMainFrame()) {
+                Toast.makeText(MainActivity.this, R.string.link_blocked, Toast.LENGTH_SHORT).show();
+            }
+            return true;
+        }
+
+        @Override public WebResourceResponse shouldInterceptRequest(
+                WebView view, WebResourceRequest request) {
+            // Defense in depth for main-frame loads that do not call shouldOverrideUrlLoading
+            // (for example, some form submissions). Subresources still need HTTPS API/font access.
+            if (request.isForMainFrame() && !OriginPolicy.isTrusted(request.getUrl().toString())) {
+                return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden",
+                        Collections.emptyMap(),
+                        new ByteArrayInputStream("Blocked navigation".getBytes(StandardCharsets.UTF_8)));
+            }
+            return null;
+        }
+
+        @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+            if (view != web) return;
+            if (!OriginPolicy.isTrusted(url)) {
+                view.stopLoading();
+                showFailure(R.string.secure_error);
+                return;
+            }
+            startLoading();
+        }
+
+        @Override public void onPageCommitVisible(WebView view, String url) {
+            finishPage(view, url);
+        }
+
+        @Override public void onPageFinished(WebView view, String url) {
+            finishPage(view, url);
+            if (view == web && OriginPolicy.isLogin(url)) view.clearHistory();
+        }
+
+        @Override public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
+            if (view == web && OriginPolicy.isLogin(url)) view.clearHistory();
+        }
+
+        @Override public void onReceivedError(WebView view, WebResourceRequest request,
+                WebResourceError error) {
+            if (view == web && request.isForMainFrame()) showFailure(R.string.retry_description);
+        }
+
+        @Override public void onReceivedHttpError(WebView view, WebResourceRequest request,
+                WebResourceResponse response) {
+            if (view == web && request.isForMainFrame() && response.getStatusCode() >= 500) {
+                showFailure(R.string.retry_description);
+            }
+        }
+
+        @Override public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+            handler.cancel(); // Never continue on an invalid TLS certificate.
+            if (view == web && loading && OriginPolicy.isTrusted(error.getUrl())) {
+                showFailure(R.string.secure_error);
+            }
+        }
+
+        @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view == web) {
+                discardWebView();
+                showFailure(R.string.renderer_error);
+            }
+            return true;
+        }
+    }
+
+    private void startHome() {
+        failed = false;
+        startLoading();
+        try {
+            if (web == null) {
+                web = createWebView();
+                content.addView(web, 0, new FrameLayout.LayoutParams(-1, -1));
+            }
+            web.stopLoading();
+            web.loadUrl(OriginPolicy.HOME);
+        } catch (RuntimeException unavailableWebView) {
+            discardWebView();
+            showFailure(R.string.renderer_error);
+        }
+    }
+
+    private void startLoading() {
+        loading = true;
+        failed = false;
+        int request = ++generation;
+        overlay.setVisibility(View.VISIBLE);
+        heading.setText(R.string.loading);
+        detail.setVisibility(View.GONE);
+        retry.setVisibility(View.GONE);
+        spinner.setVisibility(View.VISIBLE);
+        recover.setVisibility(View.GONE);
+        // No automatic retry. A stuck full-page load gets a user-controlled recovery action.
+        main.postDelayed(() -> {
+            if (loading && generation == request && !isFinishing()) {
+                if (web != null) web.stopLoading();
+                showFailure(R.string.retry_description);
+            }
+        }, 30_000);
+    }
+
+    private void finishPage(WebView view, String url) {
+        if (view != web || failed || !OriginPolicy.isTrusted(url)) return;
+        loading = false;
+        generation++;
+        overlay.setVisibility(View.GONE);
+        recover.setVisibility(OriginPolicy.isLogin(url) ? View.VISIBLE : View.GONE);
+    }
+
+    private void showFailure(int message) {
+        loading = false;
+        failed = true;
+        generation++;
+        overlay.setVisibility(View.VISIBLE);
+        heading.setText(R.string.unavailable);
+        spinner.setVisibility(View.GONE);
+        detail.setText(message);
+        detail.setVisibility(View.VISIBLE);
+        retry.setVisibility(View.VISIBLE);
+        recover.setVisibility(View.GONE);
+    }
+
+    private void openBrowser(String url) {
+        // Only the fixed login page for recovery, or a validated external HTTPS news link.
+        if (!OriginPolicy.isExternalHttps(url) && !(OriginPolicy.HOME + "login").equals(url)) return;
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addCategory(Intent.CATEGORY_BROWSABLE);
+            startActivity(intent);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override @SuppressWarnings("deprecation") public void onBackPressed() {
+        if (web == null || failed || OriginPolicy.isLogin(web.getUrl())) {
+            finish();
+            return;
+        }
+        WebBackForwardList history = web.copyBackForwardList();
+        int previous = history.getCurrentIndex() - 1;
+        if (previous >= 0) {
+            String url = history.getItemAtIndex(previous).getUrl();
+            if (OriginPolicy.isTrusted(url) && !OriginPolicy.isAuthPage(url)) {
+                web.goBack();
+                return;
+            }
+        }
+        if (OriginPolicy.isAuthPage(web.getUrl()) || "/today".equals(OriginPolicy.path(web.getUrl()))
+                || "/".equals(OriginPolicy.path(web.getUrl()))) finish();
+        else web.loadUrl(OriginPolicy.HOME + "today");
+    }
+
+    @Override protected void onPause() {
+        if (web != null) {
+            web.onPause();
+            CookieManager.getInstance().flush();
+        }
+        super.onPause();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (web != null) web.onResume();
+    }
+
+    private void discardWebView() {
+        WebView old = web;
+        web = null;
+        if (old != null) {
+            content.removeView(old);
+            old.destroy();
+        }
+    }
+
+    @Override protected void onDestroy() {
+        main.removeCallbacksAndMessages(null);
+        discardWebView();
+        super.onDestroy();
+    }
+}

@@ -12,3 +12,7 @@ dist-ssr/
 .nitro/
 .tanstack/
 .vercel/
+
+# Native Android build output belongs in GitHub Actions, not Vercel.
+android/
+.github/
