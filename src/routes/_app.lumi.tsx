@@ -23,6 +23,7 @@ interface Msg {
   sources?: Source[];
   fallback?: boolean;
   live?: boolean;
+  responseTimeMs?: number;
   diagnostic?: GeminiDiagnostic;
 }
 const INITIAL: Msg = {
@@ -103,13 +104,16 @@ function LumiTab() {
         request.messages.some((m) => looksPrivate(m.text))
       )
         throw Error("AI consent or privacy check");
+      const started = performance.now();
       const result = await askLumi({ data: request });
+      const responseTimeMs = Math.max(0, Math.round(performance.now() - started));
       if (result.status === "ai") {
         reply = {
           id: crypto.randomUUID(),
           role: "lumi",
           text: result.chat.reply,
           live: true,
+          responseTimeMs,
           sources: result.sources,
         };
       } else {
@@ -202,7 +206,12 @@ function LumiTab() {
               )}
             >
               {m.text}
-              {m.live && <p className="mt-2 text-xs text-muted-foreground">Live AI · Gemini</p>}
+              {m.live && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Live AI · Gemini
+                  {m.responseTimeMs !== undefined && ` · ${(m.responseTimeMs / 1000).toFixed(1)}s`}
+                </p>
+              )}
               {m.fallback && (
                 <p className="mt-2 text-xs text-muted-foreground">
                   AI unavailable · local fallback

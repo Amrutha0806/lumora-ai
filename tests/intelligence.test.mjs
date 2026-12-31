@@ -249,6 +249,9 @@ test("chat uses latest turn and supplied refs, does not cache history, and handl
     const body = JSON.parse(opts.body);
     const sent = JSON.parse(body.contents[0].parts[0].text);
     assert.equal(sent.messages.at(-1).text, "Tell me why.");
+    assert.match(sent.replyLength, /40–90 words/);
+    assert.equal(sent.stories[0].ref, 1);
+    assert.equal(sent.stories[0].description, "Reported facts");
     return new Response(
       JSON.stringify({
         candidates: [
@@ -443,4 +446,51 @@ test("Helium uses minimal thinking and returns safe diagnostic codes without ret
     diagnostic: "LUMORA_QUOTA",
   });
   assert.equal(mock.mock.callCount(), 5);
+});
+
+test("deep chat retains source evidence and asks for more detail only when useful", async (t) => {
+  const { generateChatServer } = await import("../src/lib/api/gemini.server.ts");
+  const prior = process.env.GEMINI_API_KEY;
+  t.after(() => {
+    if (prior === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = prior;
+  });
+  process.env.GEMINI_API_KEY = "mock-key";
+  const stories = [
+    {
+      ref: 1,
+      title: "Example",
+      description: "Evidence text",
+      source: "Publisher",
+      date: today,
+      category: "Science",
+      scope: "daily",
+    },
+  ];
+  const mock = t.mock.method(globalThis, "fetch", async (_, opts) => {
+    const sent = JSON.parse(JSON.parse(opts.body).contents[0].parts[0].text);
+    assert.match(sent.replyLength, /180 words/);
+    assert.deepEqual(sent.stories, stories);
+    return Response.json({
+      candidates: [
+        {
+          content: {
+            parts: [{ text: JSON.stringify({ reply: "Explanation.", references: [1] }) }],
+          },
+        },
+      ],
+    });
+  });
+  const result = await generateChatServer({
+    messages: [{ role: "user", text: "Explain this in detail." }],
+    stories,
+    style: "deep",
+    language: "English",
+    interests: [],
+    savedTopics: [],
+    perspective: false,
+  });
+  assert.equal(result.status, "ai");
+  assert.deepEqual(result.chat.references, [1]);
+  assert.equal(mock.mock.callCount(), 1);
 });
