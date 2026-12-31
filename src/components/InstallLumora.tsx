@@ -18,19 +18,24 @@ export function InstallLumora() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    setInstalled(standalone());
+    const mode = window.matchMedia("(display-mode: standalone)");
+    const syncMode = () => setInstalled(standalone());
+    syncMode();
+    mode.addEventListener("change", syncMode);
     // Root listener captures the event even before settings is opened.
     setPrompt(window.lumoraInstallPrompt ?? null);
     function onPrompt(event: Event) {
       setPrompt((event as CustomEvent<InstallPrompt>).detail);
     }
     function onInstalled() {
-      setInstalled(true);
+      syncMode();
       setPrompt(null);
+      setMessage("Installed. Open Lumora from its home screen icon to use app mode.");
     }
     window.addEventListener("lumora-install-ready", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
+      mode.removeEventListener("change", syncMode);
       window.removeEventListener("lumora-install-ready", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
     };
@@ -44,7 +49,7 @@ export function InstallLumora() {
       const choice = await prompt.userChoice;
       setMessage(
         choice.outcome === "accepted"
-          ? "Installation accepted."
+          ? "Installation accepted. Open the Lumora home screen icon to use app mode."
           : "You can install whenever you're ready.",
       );
     } catch {
@@ -62,7 +67,8 @@ export function InstallLumora() {
       ) : (
         <>
           <p className="text-sm text-muted-foreground mb-2">
-            Open Lumora from your phone’s home screen, without searching for the website.
+            Install Lumora, then launch its home screen icon for a separate app window without the
+            browser address bar.
           </p>
           {prompt ? (
             <button
@@ -75,7 +81,8 @@ export function InstallLumora() {
             </button>
           ) : (
             <p className="text-xs">
-              In your browser menu, choose Install app or Add to Home screen (if available).
+              In Android Chrome, choose Install app (if available). Then close this browser tab and
+              launch the Lumora icon. A plain website shortcut can still open in the browser.
             </p>
           )}
           {message && (

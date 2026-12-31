@@ -1,6 +1,6 @@
 // Lumora stores only the static offline notice and app icon in this cache.
 // Never cache live news, AI responses, authentication, or personalized HTML.
-const CACHE = "lumora-offline-v1";
+const CACHE = "lumora-offline-v2";
 const STATIC = ["/offline.html", "/icons/lumi-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -27,10 +27,17 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
   if (request.mode === "navigate") {
     event.respondWith(
-      fetch(request).catch(async () => (await caches.match("/offline.html")) || Response.error()),
+      fetch(request).catch(
+        async () => (await (await caches.open(CACHE)).match("/offline.html")) || Response.error(),
+      ),
     );
   } else if (STATIC.includes(new URL(request.url).pathname)) {
-    event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
+    event.respondWith(
+      caches
+        .open(CACHE)
+        .then((cache) => cache.match(request))
+        .then((cached) => cached || fetch(request)),
+    );
   }
 });
 

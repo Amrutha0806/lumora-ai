@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import lumiImg from "@/assets/lumi-character.png";
+import lumiImg from "@/assets/lumi-character-512.webp";
 
 interface LumiProps {
   size?: number;

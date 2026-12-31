@@ -227,3 +227,22 @@
   animation: blink 1s steps(2) infinite;
 }
 @keyframes blink { 50% { opacity: 0; } }
+
+/* Reserve space for the five-tab bar, including Android/iOS display cutouts. */
+.app-shell {
+  --app-nav-space: calc(4.75rem + max(env(safe-area-inset-bottom), 0.5rem));
+}
+.app-content { padding-bottom: var(--app-nav-space); }
+.app-content:has(.lumi-chat) {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.app-content > [role="status"] { flex-shrink: 0; }
+.lumi-chat { flex: 1; width: 100%; min-height: 0; }
+.lumi-chat-scroll { overflow-wrap: anywhere; }
+/* Respect reduced motion without changing the default magical visual style. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-sparkle, .animate-float, .animate-breathe, .animate-twinkle,
+  .animate-pulse, .tw-cursor::after { animation: none !important; }
+}

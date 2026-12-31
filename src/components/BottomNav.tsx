@@ -1,4 +1,4 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -10,23 +10,46 @@ const TABS = [
 ] as const;
 
 export function BottomNav() {
-  const { pathname } = useLocation();
+  const { pathname, pendingPath } = useRouterState({
+    select: (state) => ({
+      pathname: state.resolvedLocation?.pathname ?? state.location.pathname,
+      pendingPath: state.isLoading ? state.location.pathname : null,
+    }),
+  });
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 safe-bottom px-3 pt-2">
+    <nav
+      aria-label="Main navigation"
+      className="fixed bottom-0 inset-x-0 z-40 safe-bottom px-3 pt-2"
+    >
       <div className="glass-strong rounded-3xl mx-auto max-w-md flex items-center justify-around px-2 py-1.5 shadow-soft">
         {TABS.map((t) => {
           const active = pathname === t.to || pathname.startsWith(t.to + "/");
+          const pending = !active && pendingPath === t.to;
           return (
             <Link
               key={t.to}
               to={t.to}
+              aria-current={active ? "page" : undefined}
+              aria-busy={pending || undefined}
               className={cn(
-                "flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 min-w-14 transition-all",
-                active ? "bg-primary/12 text-primary scale-105" : "text-muted-foreground hover:text-foreground",
+                "flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1.5 min-w-0 flex-1 transition-colors active:scale-95 motion-reduce:transform-none",
+                active
+                  ? "bg-primary/12 text-primary scale-105"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
-              <span className="text-xl leading-none">{t.icon}</span>
+              <span
+                aria-hidden="true"
+                className={cn("text-xl leading-none", pending && "animate-pulse")}
+              >
+                {t.icon}
+              </span>
               <span className="text-[10px] font-medium tracking-wide">{t.label}</span>
+              {pending && (
+                <span role="status" className="sr-only">
+                  Opening {t.label}…
+                </span>
+              )}
             </Link>
           );
         })}

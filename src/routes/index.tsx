@@ -15,10 +15,7 @@ function Index() {
 
   useEffect(() => {
     if (!hydrated) return;
-    const t = setTimeout(() => {
-      navigate({ to: prefs.onboarded ? "/today" : "/onboarding" });
-    }, 700);
-    return () => clearTimeout(t);
+    void navigate({ to: prefs.onboarded ? "/today" : "/onboarding", replace: true });
   }, [prefs.onboarded, hydrated, navigate]);
 
   return (

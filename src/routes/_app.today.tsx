@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useLumora } from "@/lib/lumora-store";
 import { Lumi, Sparkles } from "@/components/Lumi";
+import { useOnline } from "@/hooks/use-online";
 import { isSampleRelease } from "@/lib/release-channel";
 import { BloomPreviewCard } from "@/components/BloomPreviewCard";
 
@@ -21,6 +22,7 @@ function computeGreeting() {
 function Today() {
   const { prefs, blooms, feedStatus, refreshFeed } = useLumora();
   const navigate = useNavigate();
+  const online = useOnline();
   const done = blooms.filter((b) => prefs.readIds.includes(b.id)).length;
   const total = blooms.length;
   const progress = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
@@ -57,8 +59,12 @@ function Today() {
           ) : (
             <>
               Live news is unavailable. These are sample discoveries, not today's headlines.{" "}
-              <button onClick={refreshFeed} className="text-primary underline">
-                Try again
+              <button
+                disabled={!online}
+                onClick={refreshFeed}
+                className="text-primary underline disabled:opacity-50"
+              >
+                {online ? "Try again" : "Reconnect to refresh"}
               </button>
             </>
           )}

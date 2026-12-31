@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useOnline } from "@/hooks/use-online";
 import { useQuery } from "@tanstack/react-query";
 import { TODAY_BLOOMS, type Bloom } from "./blooms";
 import { createBloomFromNews } from "../services/aiService";
@@ -83,6 +84,7 @@ const StoreCtx = createContext<Ctx | null>(null);
 
 export function LumoraProvider({ children, userId }: { children: ReactNode; userId?: string }) {
   const KEY = profileStorageKey(userId);
+  const online = useOnline();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [hydrated, setHydrated] = useState(false);
   const [day, setDay] = useState("");
@@ -152,7 +154,7 @@ export function LumoraProvider({ children, userId }: { children: ReactNode; user
     refetchOnWindowFocus: false,
   });
   const feedStatus =
-    !hydrated || (prefs.onboarded && query.isPending)
+    !hydrated || (online && prefs.onboarded && query.isPending)
       ? "loading"
       : query.data?.length
         ? "live"
@@ -203,7 +205,7 @@ export function LumoraProvider({ children, userId }: { children: ReactNode; user
     [],
   );
   const refreshFeed = () => {
-    void query.refetch();
+    if (online) void query.refetch();
   };
 
   return (

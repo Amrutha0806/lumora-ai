@@ -23,24 +23,41 @@ test("offline worker caches only allowlisted static files, not live news, user d
   const events = new Map();
   let precached;
   let online = true;
-  let networkCalls = [];
+  const networkCalls = [];
+  const opened = [];
+  const deleted = [];
+  let claimed = false;
   const fallback = new Response("offline notice");
   const self = {
     location: { origin: "https://lumora.example" },
     addEventListener(name, handler) {
       events.set(name, handler);
     },
-    clients: { claim: async () => {} },
+    clients: {
+      claim: async () => {
+        claimed = true;
+      },
+    },
   };
   const caches = {
-    open: async () => ({
-      addAll: async (files) => {
-        precached = [...files];
-      },
-    }),
-    match: async (request) => (request === "/offline.html" ? fallback : undefined),
-    keys: async () => [],
-    delete: async () => true,
+    open: async (name) => {
+      opened.push(name);
+      return {
+        addAll: async (files) => {
+          precached = [...files];
+        },
+        match: async (request) => (request === "/offline.html" ? fallback : undefined),
+      };
+    },
+    // Cross-cache lookups could serve an older offline page; never use them.
+    match: async () => {
+      throw Error("Unexpected global cache lookup");
+    },
+    keys: async () => ["lumora-offline-v1", "lumora-offline-v2", "unrelated-cache"],
+    delete: async (key) => {
+      deleted.push(key);
+      return true;
+    },
   };
   vm.runInNewContext(read("sw.js").toString(), {
     self,
@@ -61,6 +78,14 @@ test("offline worker caches only allowlisted static files, not live news, user d
   });
   await completion;
   assert.deepEqual(precached, ["/offline.html", "/icons/lumi-192.png"]);
+  events.get("activate")({
+    waitUntil: (promise) => {
+      completion = promise;
+    },
+  });
+  await completion;
+  assert.deepEqual(deleted, ["lumora-offline-v1"]);
+  assert.equal(claimed, true);
   const run = (path, method = "GET", mode = "cors", origin = self.location.origin) => {
     let result;
     events.get("fetch")({
@@ -80,4 +105,18 @@ test("offline worker caches only allowlisted static files, not live news, user d
   online = false;
   assert.equal(await (await run("/today", "GET", "navigate")).text(), "offline notice");
   assert.equal(networkCalls.length, 2);
+  assert.ok(opened.length > 1);
+  assert.ok(opened.every((key) => key === "lumora-offline-v2"));
+  assert.match(read("offline.html").toString(), /href="">Try again/);
+});
+
+test("Lumi retains original artwork and loads a compact WebP illustration", () => {
+  const original = readFileSync(new URL("../src/assets/lumi-character.png", import.meta.url));
+  const compact = readFileSync(new URL("../src/assets/lumi-character-512.webp", import.meta.url));
+  assert.equal(original.subarray(1, 4).toString(), "PNG");
+  assert.equal(compact.subarray(0, 4).toString(), "RIFF");
+  assert.equal(compact.subarray(8, 12).toString(), "WEBP");
+  assert.ok(compact.length < original.length / 10);
+  const component = readFileSync(new URL("../src/components/Lumi.tsx", import.meta.url), "utf8");
+  assert.match(component, /lumi-character-512\.webp/);
 });
