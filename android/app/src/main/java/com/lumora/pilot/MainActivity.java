@@ -57,6 +57,7 @@ public final class MainActivity extends ComponentActivity {
     private ProgressBar spinner;
     private Button retry;
     private Button recover;
+    private Button nativeReminders;
     private WebView web;
     private boolean loading;
     private boolean failed;
@@ -78,6 +79,14 @@ public final class MainActivity extends ComponentActivity {
 
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
+        nativeReminders = new Button(this);
+        nativeReminders.setText(R.string.reminder_open);
+        nativeReminders.setAllCaps(false);
+        nativeReminders.setTextColor(ACCENT);
+        nativeReminders.setBackgroundColor(CREAM);
+        nativeReminders.setVisibility(View.GONE);
+        nativeReminders.setOnClickListener(v -> openReminderSettings());
+        root.addView(nativeReminders, new LinearLayout.LayoutParams(-1, dp(48)));
         recover = new Button(this);
         recover.setText(R.string.recover_browser);
         recover.setAllCaps(false);
@@ -119,6 +128,29 @@ public final class MainActivity extends ComponentActivity {
         addCentered(retry, dp(16));
         content.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
         startHome();
+        if (state == null) handleLauncherAction(getIntent());
+    }
+
+    private void openReminderSettings() {
+        startActivity(new Intent(this, ReminderSettingsActivity.class));
+    }
+
+    private void handleLauncherAction(Intent intent) {
+        // Even an externally supplied action can only open this local settings UI.
+        // Never consume an external URL, account data, or an instruction to enable alerts.
+        if (intent != null && NativeReminders.OPEN_SETTINGS.equals(intent.getAction())) {
+            openReminderSettings();
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleLauncherAction(intent);
+    }
+
+    private void updateNativeReminders(String url) {
+        nativeReminders.setVisibility(!loading && !failed && "/me".equals(OriginPolicy.path(url))
+                ? View.VISIBLE : View.GONE);
     }
 
     private int dp(int value) {
@@ -248,7 +280,10 @@ public final class MainActivity extends ComponentActivity {
         }
 
         @Override public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
-            if (view == web && OriginPolicy.isLogin(url)) view.clearHistory();
+            if (view == web) {
+                if (OriginPolicy.isLogin(url)) view.clearHistory();
+                updateNativeReminders(url);
+            }
         }
 
         @Override public void onReceivedError(WebView view, WebResourceRequest request,
@@ -305,6 +340,7 @@ public final class MainActivity extends ComponentActivity {
         retry.setVisibility(View.GONE);
         spinner.setVisibility(View.VISIBLE);
         recover.setVisibility(View.GONE);
+        nativeReminders.setVisibility(View.GONE);
         // No automatic retry. A stuck full-page load gets a user-controlled recovery action.
         main.postDelayed(() -> {
             if (loading && generation == request && !isFinishing()) {
@@ -320,6 +356,7 @@ public final class MainActivity extends ComponentActivity {
         generation++;
         overlay.setVisibility(View.GONE);
         recover.setVisibility(OriginPolicy.isLogin(url) ? View.VISIBLE : View.GONE);
+        updateNativeReminders(url);
     }
 
     private void showFailure(int message) {
@@ -333,6 +370,7 @@ public final class MainActivity extends ComponentActivity {
         detail.setVisibility(View.VISIBLE);
         retry.setVisibility(View.VISIBLE);
         recover.setVisibility(View.GONE);
+        nativeReminders.setVisibility(View.GONE);
     }
 
     private void openBrowser(String url) {
@@ -376,7 +414,8 @@ public final class MainActivity extends ComponentActivity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (web != null) web.onResume();
+        if (web != null) { web.onResume(); updateNativeReminders(web.getUrl()); }
+        NativeReminders.ensure(this);
     }
 
     private void discardWebView() {

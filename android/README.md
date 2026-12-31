@@ -1,4 +1,4 @@
-# Lumora — Android Phase 7C (stable private pilot)
+# Lumora — Android Phase 8 (native daily reminders)
 
 An independently installed Android APK using the existing Lumora React interface in a
 native Android WebView. This is a private developer prototype, not a full native
@@ -86,16 +86,16 @@ No cloud auth settings were changed.
   User-initiated external HTTPS links are passed to the system browser; unsafe schemes,
   unexpected redirects, credential-bearing authorities and unrelated subframe navigations are blocked.
 - No injected JavaScript bridge, file/content URL access, insecure TLS override, cleartext
-  traffic, geolocation permission, microphone/camera permission, downloaded-file access,
-  native notification permission or push service. JS/DOM storage are enabled only to support
+  traffic, geolocation permission, microphone/camera permission, downloaded-file access
+  or push service. Android notifications and boot rescheduling now
+  use only the explicit native permissions described below. JS/DOM storage are enabled only to support
   the existing web UI.
 - Device backups/transfers disabled for the native sandbox; cloud backup stays explicit.
 - WebView renderer termination and network errors return to a native retry screen. The wrapper
   does not cache private authenticated HTML itself. Cold offline access still needs the existing
   web offline handling and authentication.
-- The PWA is unchanged. Its install/reminder copy may still appear in the APK; system Web Push,
-  closed-app reminders and native location detection are not implemented. Use Global location
-  and in-app reminders for this initial gate.
+- The PWA is unchanged. Its install/reminder copy may still appear in the APK; system Web Push
+  and native location detection remain separate. Native reminders are available as described below.
 - The original Phase 7B APK has a temporary debug key. The stable Phase 7C release must
   use the owner-managed key and pinned certificate; signing fails closed if either is missing
   or mismatched. No signing private keys are committed to Git.
@@ -114,5 +114,44 @@ No cloud auth settings were changed.
 
 Actual Android execution, source link behavior, recovery, notification behavior and data retention
 require physical testing. A verified release signature and compilation are not proof of those behaviors.
-Phase 7B passed the owner’s eleven phone checks; Phase 7C migration and a subsequent
-higher-version in-place upgrade still require separate physical tests.
+Phase 7B passed the owner’s eleven phone checks. Phase 7C owner testing passed cloud restore
+and in-place version 2 → version 3 update with session, Blooms, theme and Garden preserved.
+
+
+## Phase 8 — native Android daily Bloom reminders
+
+Version 0.3-pilot (version code 4) uses the same stable package and signing certificate.
+Install as an update, never uninstall first. Existing WebView storage and account data stay intact.
+
+- Open **Me → Android Bloom reminders** (native button below the web tabs), or long-press
+  the Lumora launcher icon and choose **Reminders**. The native screen works without internet.
+- Reminders are off initially. Choose a local time and tap **Enable / save reminder**; allow
+  Android notifications if prompted. A test notification is independent of the daily schedule.
+- The reminder is a generic device-local opt-in, not account-specific; it stays on after
+  sign-out until disabled. Set the web/PWA reminder mode to Off to avoid duplicate reminders.
+  No content from authentication, news, chat, reading history or account preferences goes into it.
+- Uses an inexact, one-shot RTC_WAKEUP alarm with a local-time daily reschedule. Android can
+  defer delivery during Doze/battery restrictions; it is not an exact clock alarm. Duplicate
+  alarms for the same local date, too-late alarms and previous-day alarms are suppressed.
+- Reschedule on normal reboot after unlock, device clock/time-zone changes and APK replacement;
+  opening the app repairs missing schedules. Force-stop may suspend alarms until opened again.
+  No foreground service, push subscription, exact-alarm permission, wake lock or battery exemption.
+- Only Android notification permission (runtime on Android 13+) and normal boot permission
+  were added. The settings activity and receiver are not exported. The launcher shortcut
+  opens only the local settings UI; all user-controlled enable/test actions require interaction.
+- Existing PWA and Vercel/Supabase backend are unchanged. No provider credentials or usage.
+- Automatic JVM policy tests cover next-date scheduling, duplicates, stale/late alarms and DST.
+  Actual notifications/reboot behavior require physical Android verification.
+
+### Phase 8 physical test checklist
+
+1. Install v4 over v3; verify session, saved Blooms, theme and Garden without restoring.
+2. Open native settings from Me and long-press launcher shortcut. Verify default off and time picker.
+3. Allow notification permission when enabling. Send test; tap it to open Lumora. It must not
+   modify reading progress or the scheduled time.
+4. Pick a time a few minutes ahead; save, close/switch away normally (not force-stop), and wait.
+   Android may delay the reminder. Verify a generic notification and next day's schedule.
+5. Turn off reminders, then verify there is no active schedule. Change time, re-enable, reboot,
+   unlock, and check the saved local time and next reminder; revoke permission and confirm
+   blocked state. Restore your desired time and permission at the end.
+6. Verify all five web tabs, Android Back, offline recovery and original source links still work.
