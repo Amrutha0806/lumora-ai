@@ -76,6 +76,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean loading;
     private boolean failed;
     private int generation;
+    private Runnable loadDeadline;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -270,9 +271,14 @@ public final class MainActivity extends ComponentActivity {
                 Insets system = insets.getInsets(WindowInsets.Type.systemBars()
                         | WindowInsets.Type.displayCutout());
                 Insets keyboard = insets.getInsets(WindowInsets.Type.ime());
-                view.setPadding(system.left, system.top, system.right,
-                        Math.max(system.bottom, keyboard.bottom));
-                return insets;
+                int bottom = Math.max(system.bottom, keyboard.bottom);
+                if (view.getPaddingLeft() != system.left || view.getPaddingTop() != system.top
+                        || view.getPaddingRight() != system.right || view.getPaddingBottom() != bottom) {
+                    view.setPadding(system.left, system.top, system.right, bottom);
+                }
+                // Native root already accounts for bars, cutouts and keyboard; do not
+                // apply those same insets a second time inside the embedded content.
+                return WindowInsets.CONSUMED;
             });
             root.requestApplyInsets();
         } else {
@@ -421,7 +427,15 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private void cancelLoadDeadline() {
+        if (loadDeadline != null) {
+            main.removeCallbacks(loadDeadline);
+            loadDeadline = null;
+        }
+    }
+
     private void startLoading() {
+        cancelLoadDeadline();
         loading = true;
         failed = false;
         int request = ++generation;
@@ -433,16 +447,19 @@ public final class MainActivity extends ComponentActivity {
         recover.setVisibility(View.GONE);
         nativeReminders.setVisibility(View.GONE);
         // No automatic retry. A stuck full-page load gets a user-controlled recovery action.
-        main.postDelayed(() -> {
+        loadDeadline = () -> {
+            loadDeadline = null;
             if (loading && generation == request && !isFinishing()) {
                 if (web != null) web.stopLoading();
                 showFailure(R.string.retry_description);
             }
-        }, 30_000);
+        };
+        main.postDelayed(loadDeadline, 30_000);
     }
 
     private void finishPage(WebView view, String url) {
         if (view != web || failed || !OriginPolicy.isTrusted(url)) return;
+        cancelLoadDeadline();
         loading = false;
         generation++;
         overlay.setVisibility(View.GONE);
@@ -452,6 +469,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showFailure(int message) {
+        cancelLoadDeadline();
         loading = false;
         failed = true;
         generation++;
@@ -526,6 +544,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     @Override protected void onDestroy() {
+        cancelLoadDeadline();
         main.removeCallbacksAndMessages(null);
         discardWebView();
         super.onDestroy();

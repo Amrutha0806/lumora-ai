@@ -172,3 +172,14 @@ account information, credentials or web storage are accessed. The most recent pa
 name is cached for native loading chrome only. No settings or reminder data changed.
 Verify all palettes, loading/retry, keyboard, Back gesture, reminder screen and update
 data preservation on the phone; actual visual fidelity requires physical testing.
+
+## Phase 10 – stability candidate (v6)
+
+Install v6 over v5 with the existing pinned certificate and application ID. The
+native root is responsible for system-bar, cutout and keyboard padding on Android
+11+; handled insets are consumed so embedded web content doesn't pad twice.
+Repeated identical insets no longer request layout. Pending navigation timers are
+cancelled when a page loads or fails. The four original palette gradients, approved
+origin, WebView restrictions, reminder schedule and account-storage scope remain
+unchanged. Check cutouts, keyboard, navigation, reminder settings and an in-place
+upgrade on the actual phone before approving the release candidate.
