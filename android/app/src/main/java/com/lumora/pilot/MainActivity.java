@@ -1,7 +1,8 @@
 package com.lumora.pilot;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Insets;
@@ -44,7 +45,7 @@ import java.util.Collections;
  * A small Android shell for the existing HTTPS Lumora private pilot.
  * The actual learning UI and account checks remain on the existing server.
  */
-public final class MainActivity extends Activity {
+public final class MainActivity extends ComponentActivity {
     private static final int CREAM = 0xfffdf4ee;
     private static final int INK = 0xff49354a;
     private static final int ACCENT = 0xff854c86;
@@ -63,6 +64,11 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() {
+                handleBack();
+            }
+        });
         // A launcher intent carries no trusted navigation data. Never read data/extras as a URL.
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -333,7 +339,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    @Override @SuppressWarnings("deprecation") public void onBackPressed() {
+    private void handleBack() {
         if (web == null || failed || OriginPolicy.isLogin(web.getUrl())) {
             finish();
             return;

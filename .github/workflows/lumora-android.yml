@@ -42,7 +42,14 @@ jobs:
           ./gradlew --version
 
       - name: Compile and verify Android app
-        run: ./gradlew --no-daemon --console=plain :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+        run: |
+          result=0
+          ./gradlew --no-daemon --console=plain :app:assembleDebug :app:testDebugUnitTest :app:lintDebug || result=$?
+          if [[ "$result" != 0 ]]; then
+            report="app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt"
+            if [[ -f "$report" ]]; then cat "$report"; fi
+          fi
+          exit "$result"
 
       - name: Verify debug APK signature and package
         run: |
