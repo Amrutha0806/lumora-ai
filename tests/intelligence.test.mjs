@@ -364,6 +364,8 @@ test("Helium uses minimal thinking and returns safe diagnostic codes without ret
   });
   process.env.GEMINI_API_KEY = "mock-secret";
   process.env.GEMINI_MODEL = "gemini-helium";
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
   const timeout = t.mock.method(AbortSignal, "timeout", (ms) => {
     assert.equal(ms, 60_000);
     return new AbortController().signal;
@@ -407,7 +409,12 @@ test("Helium uses minimal thinking and returns safe diagnostic codes without ret
     status: "fallback",
     reason: "limit",
     diagnostic: "GEMINI_HTTP_429",
+    retryAfterSeconds: 60,
   });
+  assert.equal((await generateChatServer(input, reserve)).retryAfterSeconds, 60);
+  assert.equal(reservations, 2);
+  assert.equal(mock.mock.callCount(), 2);
+  now += 61_000;
   mock.mock.mockImplementation(async () =>
     Response.json({ candidates: [{ finishReason: "MAX_TOKENS" }] }),
   );

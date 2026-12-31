@@ -167,7 +167,7 @@ export function LumoraProvider({ children, userId }: { children: ReactNode; user
     () =>
       rankBlooms(
         query.data?.length
-          ? query.data.map((a) => createBloomFromNews(a, prefs.interests))
+          ? query.data.map((a) => createBloomFromNews(a, prefs.interests, scores))
           : TODAY_BLOOMS,
         scores,
       ),

@@ -30,6 +30,7 @@ export function whyPicked(category: string, interests: Record<string, number> = 
 export function createBloomFromNews(
   article: NewsArticle,
   interests?: Record<string, number>,
+  goalScores?: Record<string, number>,
 ): Bloom {
   const category = categories[article.category];
   return {
@@ -37,7 +38,11 @@ export function createBloomFromNews(
     category,
     title: article.title,
     short: article.description,
-    why: whyPicked(category, interests),
+    why:
+      (interests?.[article.category] ?? 0) < 5 &&
+      (goalScores?.[article.category] ?? 0) > (interests?.[article.category] ?? 0)
+        ? "This topic connects to your selected learning goal."
+        : whyPicked(category, interests),
     emoji: emojis[article.category],
     article,
     sensitive: sensitiveStory(article.title + " " + article.description),

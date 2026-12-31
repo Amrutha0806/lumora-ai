@@ -54,28 +54,54 @@ export function deduplicateNews(articles: NewsArticle[]): NewsArticle[] {
   });
 }
 
-export function rankBlooms(blooms: Bloom[], interests: Record<string, number>) {
-  return [...blooms].sort(
-    (a, b) =>
-      (interests[b.category.toLowerCase()] ?? 0) - (interests[a.category.toLowerCase()] ?? 0),
-  );
+export function rankBlooms(blooms: Bloom[], interests: Record<string, number>, now = Date.now()) {
+  const score = (b: Bloom) => {
+    const raw = interests[b.category.toLowerCase()] ?? 0;
+    // Diminishing engagement returns prevent one high lifetime score dominating forever.
+    const interest = Math.log1p(Number.isFinite(raw) ? Math.max(0, raw) : 0) * 4;
+    const published = Date.parse(b.article?.publishedAt ?? "");
+    const hours = (now - published) / 3600_000;
+    const freshness =
+      Number.isFinite(hours) && hours >= -1 ? Math.max(0, 3 - Math.max(0, hours) / 16) : 0;
+    return interest + freshness;
+  };
+  return blooms
+    .map((b, index) => ({ b, index, score: score(b) }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((x) => x.b);
 }
 
-// Five finite daily cards, preserve room for discovery outside a favorite topic.
-export function dailyDeck(blooms: Bloom[], interests: Record<string, number>, limit = 5) {
-  const ranked = rankBlooms(blooms, interests);
+// Five finite daily cards. Prefer topic AND publisher variety, relaxing the source
+// cap before the topic cap if the small feed cannot fill a diverse deck.
+export function dailyDeck(
+  blooms: Bloom[],
+  interests: Record<string, number>,
+  limit = 5,
+  now = Date.now(),
+) {
+  const ranked = rankBlooms(blooms, interests, now);
   const chosen: Bloom[] = [];
-  const counts = new Map<string, number>();
-  for (const bloom of ranked) {
-    if (chosen.length >= limit) break;
-    const n = counts.get(bloom.category) ?? 0;
-    if (n >= 2) continue;
-    chosen.push(bloom);
-    counts.set(bloom.category, n + 1);
-  }
-  for (const bloom of ranked) {
-    if (chosen.length >= limit) break;
-    if (!chosen.some((b) => b.id === bloom.id)) chosen.push(bloom);
-  }
+  const ids = new Set<string>();
+  const topics = new Map<string, number>();
+  const sources = new Map<string, number>();
+  const add = (topicCap: number, sourceCap: number) => {
+    for (const b of ranked) {
+      if (chosen.length >= limit) break;
+      const source = b.article?.source.toLowerCase().trim();
+      if (
+        ids.has(b.id) ||
+        (topics.get(b.category) ?? 0) >= topicCap ||
+        (source && (sources.get(source) ?? 0) >= sourceCap)
+      )
+        continue;
+      chosen.push(b);
+      ids.add(b.id);
+      topics.set(b.category, (topics.get(b.category) ?? 0) + 1);
+      if (source) sources.set(source, (sources.get(source) ?? 0) + 1);
+    }
+  };
+  add(2, 2);
+  add(2, Infinity);
+  add(Infinity, Infinity);
   return chosen;
 }

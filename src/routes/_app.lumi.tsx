@@ -7,8 +7,10 @@ import { useLumora } from "@/lib/lumora-store";
 import { cn } from "@/lib/utils";
 import { providerLanguage, looksPrivate } from "@/lib/provider-policy";
 import { askLumi } from "@/lib/api/gemini.functions";
+import { localGuide, selectChatBlooms } from "@/lib/lumi-guide";
 import {
   storyContext,
+  recommendationScores,
   topInterests,
   type ChatInput,
   type GeminiDiagnostic,
@@ -24,6 +26,7 @@ interface Msg {
   sources?: Source[];
   fallback?: boolean;
   live?: boolean;
+  local?: boolean;
   responseTimeMs?: number;
   diagnostic?: GeminiDiagnostic;
 }
@@ -39,7 +42,7 @@ const SUGGESTIONS = [
 ];
 
 function LumiTab() {
-  const { prefs, blooms, saved, feedStatus } = useLumora();
+  const { prefs, blooms, allBlooms, saved, feedStatus } = useLumora();
   const online = useOnline();
   const [msgs, setMsgs] = useState<Msg[]>([INITIAL]);
   const [input, setInput] = useState("");
@@ -47,6 +50,7 @@ function LumiTab() {
   const [slowReply, setSlowReply] = useState(false);
   const [adultDeveloperConsent, setAdultDeveloperConsent] = useState(false);
   const busy = useRef(false);
+  const cooldown = useRef<{ until: number; diagnostic?: GeminiDiagnostic }>({ until: 0 });
   const scrollRef = useRef<HTMLDivElement>(null);
   const latestRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -84,16 +88,36 @@ function LumiTab() {
     const history = [...msgs, userMsg];
     setMsgs(history);
     setInput("");
+    const guide = localGuide(question, blooms, allBlooms, prefs.readIds, feedStatus);
+    if (guide) {
+      setMsgs([...history, { id: crypto.randomUUID(), role: "lumi", local: true, ...guide }]);
+      busy.current = false;
+      return;
+    }
     setTyping(true);
-    // Only the present live feed and saved source-backed stories can support current claims.
-    const seen = new Set<string>();
-    const candidates = [...blooms, ...saved]
-      .filter((b) => b.article && !seen.has(b.id) && (seen.add(b.id), true))
-      .slice(0, 8);
-    const evidence = storyContext(candidates, new Set(blooms.map((b) => b.id)));
+    // Relevant source IDs only, with the previous cited article available for a follow-up.
+    // For general knowledge, do not force irrelevant current-news context into the prompt.
+    const previousQuestion =
+      msgs.filter((m) => m.role === "you" && !looksPrivate(m.text)).at(-1)?.text ?? "";
+    const previousUrls = msgs.at(-1)?.sources?.map((s) => s.url) ?? [];
+    const currentFeed = feedStatus === "live" ? allBlooms : [];
+    const candidates = selectChatBlooms(
+      question,
+      previousQuestion,
+      previousUrls,
+      currentFeed,
+      saved,
+    );
+    const evidence = storyContext(candidates, new Set(currentFeed.map((b) => b.id)));
     const request: ChatInput = {
       messages: history
-        .filter((m) => m.id !== "welcome" && !m.fallback)
+        .filter(
+          (m) =>
+            m.id !== "welcome" &&
+            !m.fallback &&
+            !m.local &&
+            (m.id === userMsg.id || !looksPrivate(m.text)),
+        )
         .slice(-6)
         .map((m) => ({
           role: m.role === "you" ? "user" : "assistant",
@@ -102,7 +126,7 @@ function LumiTab() {
       stories: evidence,
       style: prefs.learningStyle,
       language: providerLanguage(prefs.comfortLanguage),
-      interests: topInterests(prefs.interests),
+      interests: topInterests(recommendationScores(prefs)),
       purpose: prefs.purpose ?? undefined,
       perspective: prefs.perspective,
       adultDeveloperConsent,
@@ -110,6 +134,7 @@ function LumiTab() {
     };
     let reply: Msg;
     let diagnostic: GeminiDiagnostic | undefined;
+    let retryAfter = 0;
     try {
       if (
         isSampleRelease ||
@@ -118,6 +143,11 @@ function LumiTab() {
         request.messages.some((m) => looksPrivate(m.text))
       )
         throw Error("AI consent or privacy check");
+      if (cooldown.current.until > Date.now()) {
+        diagnostic = cooldown.current.diagnostic;
+        retryAfter = Math.ceil((cooldown.current.until - Date.now()) / 1000);
+        throw Error("Provider cooling down");
+      }
       const started = performance.now();
       const result = await askLumi({ data: request });
       const responseTimeMs = Math.max(0, Math.round(performance.now() - started));
@@ -132,40 +162,50 @@ function LumiTab() {
         };
       } else {
         diagnostic = "diagnostic" in result ? result.diagnostic : undefined;
+        retryAfter =
+          "retryAfterSeconds" in result && typeof result.retryAfterSeconds === "number"
+            ? result.retryAfterSeconds
+            : diagnostic === "GEMINI_HTTP_429"
+              ? 60
+              : diagnostic === "GEMINI_HTTP_503"
+                ? 30
+                : diagnostic === "GEMINI_TIMEOUT"
+                  ? 15
+                  : 0;
+        if (retryAfter > 0)
+          cooldown.current = { until: Date.now() + retryAfter * 1000, diagnostic };
         throw new Error("Lumi unavailable");
       }
     } catch {
-      const summary = /summari|today|updates/i.test(question);
+      const waitText =
+        retryAfter > 0
+          ? " Try a live question again in about " +
+            (retryAfter < 60 ? retryAfter + " seconds." : Math.ceil(retryAfter / 60) + " minutes.")
+          : "";
       reply = {
         id: crypto.randomUUID(),
         role: "lumi",
         fallback: true,
         diagnostic,
-        text:
-          summary && feedStatus !== "loading"
-            ? (feedStatus === "demo"
-                ? "Sample discoveries (not current news):"
-                : "Here are your recent provider headlines (check publication dates):") +
-              "\n" +
-              blooms.map((b) => "• " + b.title).join("\n")
-            : isSampleRelease
-              ? "I’m in sample mode, so I can guide you through the available Blooms but can’t answer arbitrary questions using live AI. " +
-                (blooms[0]
-                  ? "A good place to start: " + blooms[0].title + ". Open Today to explore it!"
-                  : "Explore your Knowledge Garden.")
-              : !online
-                ? "You’re offline. Reconnect when you want to ask Lumi a live question."
-                : !adultDeveloperConsent
-                  ? "Live AI is off. You can still explore your Blooms and their sources."
-                  : looksPrivate(question)
-                    ? "I won’t send private information to the AI service. Try a general news question instead."
-                    : diagnostic === "LUMORA_QUOTA" || diagnostic === "GEMINI_HTTP_429"
-                      ? "The AI request limit has been reached. Please wait before trying again."
-                      : diagnostic === "GEMINI_TIMEOUT"
-                        ? "Gemini took too long to respond. Nothing in your Garden has changed; try again later."
-                        : diagnostic === "GEMINI_HTTP_503"
-                          ? "Gemini is temporarily unavailable. Your Garden is safe; please try later rather than sending the same question again."
-                          : "My developer-test AI is unavailable right now. You can still read the original sources.",
+        text: isSampleRelease
+          ? "I’m in sample mode. I can guide you through the available Blooms but can’t answer arbitrary questions with live AI."
+          : !online
+            ? "You’re offline. Reconnect for live questions, or ask me to summarize today’s available Blooms."
+            : !adultDeveloperConsent
+              ? "Live AI is off. You can still explore your Blooms and their sources."
+              : looksPrivate(question)
+                ? "I won’t send private information to the AI service. Try a general news question instead."
+                : diagnostic === "LUMORA_QUOTA" || diagnostic === "GEMINI_HTTP_429"
+                  ? "The AI request limit has been reached." +
+                    waitText +
+                    " You can still ask for a local Bloom overview."
+                  : diagnostic === "GEMINI_TIMEOUT"
+                    ? "Gemini took too long to respond." + waitText + " Your Garden is unchanged."
+                    : diagnostic === "GEMINI_HTTP_503"
+                      ? "Gemini is temporarily unavailable." +
+                        waitText +
+                        " No need to resend the same question."
+                      : "My developer-test AI is unavailable right now. You can still read the original sources.",
       };
     } finally {
       busy.current = false;
@@ -237,6 +277,9 @@ function LumiTab() {
                 )}
               >
                 {m.text}
+                {m.local && (
+                  <p className="mt-2 text-xs text-muted-foreground">Local guide · no AI request</p>
+                )}
                 {m.live && (
                   <p className="mt-2 text-xs text-muted-foreground">
                     Live AI · Gemini

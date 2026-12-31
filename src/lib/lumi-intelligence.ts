@@ -135,6 +135,7 @@ export type Unavailable = {
   status: "fallback";
   reason: "not-configured" | "unavailable" | "limit";
   diagnostic?: GeminiDiagnostic;
+  retryAfterSeconds?: number;
 };
 export type ChatResult = { status: "ai"; chat: ChatResponse } | Unavailable;
 export type MemeResult = { status: "ai"; meme: MemeResponse } | Unavailable;
