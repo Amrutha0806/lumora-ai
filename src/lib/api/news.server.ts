@@ -84,7 +84,7 @@ export async function getNews(
   const lang = languages[language] ?? "en";
   const normalized = region
     ?.trim()
-    .replace(/[^\p{L}\p{N}\s,.-]/gu, "")
+    .replace(/[^\p{L}\p{M}\p{N}\s,.-]/gu, "")
     .slice(0, 80);
   const terms = regionSearchTerms(normalized || "");
   const key = JSON.stringify([lang, terms]);

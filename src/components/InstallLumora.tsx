@@ -7,6 +7,7 @@ type InstallPrompt = Event & {
 
 function standalone() {
   return (
+    /\bLumoraAndroidPilot\/1\b/.test(navigator.userAgent) ||
     window.matchMedia("(display-mode: standalone)").matches ||
     !!(navigator as Navigator & { standalone?: boolean }).standalone
   );

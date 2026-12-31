@@ -15,6 +15,8 @@ import { getTodayNews } from "../services/newsService";
 import { dailyDeck, rankBlooms } from "./news-ranking";
 import { profileStorageKey, PreferencesSchema } from "./account-backup";
 import { recommendationScores } from "./lumi-intelligence";
+import { providerLanguage } from "./provider-policy";
+import { normalizeFeedRegion, feedReady } from "./feed-request";
 import {
   EMPTY_INTERESTS,
   localDay,
@@ -88,7 +90,9 @@ export function LumoraProvider({ children, userId }: { children: ReactNode; user
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [hydrated, setHydrated] = useState(false);
   const [day, setDay] = useState("");
-  const [region, setRegion] = useState("");
+  const [region, setRegion] = useState<string | null>(null);
+  const desiredRegion = normalizeFeedRegion(prefs.location, prefs.locationLabel);
+  const language = providerLanguage(prefs.primaryLanguage);
   useEffect(() => {
     const today = localDay();
     try {
@@ -132,23 +136,26 @@ export function LumoraProvider({ children, userId }: { children: ReactNode; user
     } catch {
       /* Storage may be disabled. */
     }
-    document.documentElement.setAttribute("data-palette", prefs.palette);
   }, [prefs, hydrated]);
   useEffect(() => {
-    const timeout = setTimeout(
-      () =>
-        setRegion(
-          prefs.location === "global" ? "" : (prefs.locationLabel ?? "").trim().slice(0, 80),
-        ),
-      900,
-    );
+    if (hydrated) document.documentElement.setAttribute("data-palette", prefs.palette);
+  }, [prefs.palette, hydrated]);
+  useEffect(() => {
+    if (!hydrated || region === desiredRegion) return;
+    // Initial hydration must settle the saved region before fetching global news.
+    if (region === null) {
+      setRegion(desiredRegion);
+      return;
+    }
+    const timeout = setTimeout(() => setRegion(desiredRegion), 900);
     return () => clearTimeout(timeout);
-  }, [prefs.location, prefs.locationLabel]);
+  }, [hydrated, desiredRegion, region]);
 
+  const enabled = feedReady(hydrated, prefs.onboarded, online, day, region, desiredRegion);
   const query = useQuery({
-    queryKey: ["daily-news", day, prefs.primaryLanguage, region],
-    queryFn: () => getTodayNews({ language: prefs.primaryLanguage, region: region || undefined }),
-    enabled: hydrated && prefs.onboarded && !!day,
+    queryKey: ["daily-news", userId ?? "guest", day, language, desiredRegion],
+    queryFn: () => getTodayNews({ language, region: desiredRegion || undefined }),
+    enabled,
     staleTime: 30 * 60 * 1000,
     retry: false,
     refetchOnWindowFocus: false,
@@ -205,7 +212,7 @@ export function LumoraProvider({ children, userId }: { children: ReactNode; user
     [],
   );
   const refreshFeed = () => {
-    if (online) void query.refetch();
+    if (enabled && !query.isFetching) void query.refetch();
   };
 
   return (

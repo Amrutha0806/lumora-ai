@@ -71,3 +71,15 @@ GNews coverage and freshness depend on the provider/plan. Classification and ded
 ## Phase 5A — release-ready PWA preview
 
 Build the installable, full-stack Vercel preview with `npm run build:vercel` (Node 24). The default portfolio demo needs no account or live provider credentials; the separate invited account beta requires both browser-safe Supabase settings. Both use clearly labelled educational samples, local guidance and open-app reminders, with public live providers and Web Push disabled. Follow [deployment and physical testing](docs/DEPLOYMENT.md). The integration branch stays separate from main until tested. Hosted deployment, actual phone installation and closed-app delivery are not yet verified.
+
+## Phase 10 — Android private pilot release candidate
+
+The Phase 9 intelligence and theme improvements are followed by layout,
+feed-request, quota-feedback, Android lifecycle and install-instruction polish.
+See [Phase 10 verification and sharing boundaries](docs/PHASE_10.md).
+The native app is a signed Android WebView host for the hosted learning UI,
+not a fully offline or unrestricted public consumer AI app. For a portfolio,
+share the separately deployed sample-only demo and redact personal account
+information in screenshots. The private signed pilot remains developer testing
+only; phone regression and live AI latency tests must be completed before final
+approval.

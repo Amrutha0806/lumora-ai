@@ -204,7 +204,7 @@ export function localRegionFromResponse(value: unknown): string {
 export function regionSearchTerms(region: string) {
   const clean = region
     .split(",")
-    .map((x) => x.trim().replace(/[^\p{L}\p{N}\s.-]/gu, ""))
+    .map((x) => x.trim().replace(/[^\p{L}\p{M}\p{N}\s.-]/gu, ""))
     .filter(Boolean);
   // City and state are more specific than a country-only match.
   return [...new Set(clean)].slice(0, 2).filter((x) => x.length >= 2);

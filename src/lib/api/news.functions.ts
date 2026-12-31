@@ -11,7 +11,7 @@ export const fetchDailyNews = createServerFn({ method: "POST" })
           .string()
           .trim()
           .max(80)
-          .regex(/^[\p{L}\p{N}\s,.-]*$/u)
+          .regex(/^[\p{L}\p{M}\p{N}\s,.-]*$/u)
           .optional(),
       })
       .strict(),

@@ -12,8 +12,12 @@ export const Route = createFileRoute("/_app")({
 function AppShell() {
   const online = useOnline();
   return (
-    <div className="min-h-dvh app-shell">
-      <main className="app-content safe-top">
+    <div className="app-shell">
+      <main
+        id="app-scroll"
+        data-scroll-restoration-id="app-scroll"
+        className="app-content safe-top"
+      >
         {!online && (
           <p
             role="status"

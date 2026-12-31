@@ -171,7 +171,9 @@ function LumiTab() {
                 ? 30
                 : diagnostic === "GEMINI_TIMEOUT"
                   ? 15
-                  : 0;
+                  : diagnostic === "LUMORA_QUOTA"
+                    ? 60
+                    : 0;
         if (retryAfter > 0)
           cooldown.current = { until: Date.now() + retryAfter * 1000, diagnostic };
         throw new Error("Lumi unavailable");
@@ -196,9 +198,11 @@ function LumiTab() {
               : looksPrivate(question)
                 ? "I won’t send private information to the AI service. Try a general news question instead."
                 : diagnostic === "LUMORA_QUOTA" || diagnostic === "GEMINI_HTTP_429"
-                  ? "The AI request limit has been reached." +
-                    waitText +
-                    " You can still ask for a local Bloom overview."
+                  ? "The AI request limit has been reached. " +
+                    (diagnostic === "LUMORA_QUOTA"
+                      ? "Wait before trying again; if today’s allowance is used, return after the daily reset. "
+                      : waitText.trimStart() + " ") +
+                    "You can still ask for a local Bloom overview."
                   : diagnostic === "GEMINI_TIMEOUT"
                     ? "Gemini took too long to respond." + waitText + " Your Garden is unchanged."
                     : diagnostic === "GEMINI_HTTP_503"

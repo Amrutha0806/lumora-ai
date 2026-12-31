@@ -17,10 +17,7 @@ export function BottomNav() {
     }),
   });
   return (
-    <nav
-      aria-label="Main navigation"
-      className="fixed bottom-0 inset-x-0 z-40 safe-bottom px-3 pt-2"
-    >
+    <nav aria-label="Main navigation" className="app-nav shrink-0 z-40 safe-bottom px-3 pt-2">
       <div className="glass-strong rounded-3xl mx-auto max-w-md flex items-center justify-around px-2 py-1.5 shadow-soft">
         {TABS.map((t) => {
           const active = pathname === t.to || pathname.startsWith(t.to + "/");
@@ -29,6 +26,10 @@ export function BottomNav() {
             <Link
               key={t.to}
               to={t.to}
+              onClick={() => {
+                if (!active) return;
+                document.getElementById("app-scroll")?.scrollTo({ top: 0, behavior: "instant" });
+              }}
               aria-current={active ? "page" : undefined}
               aria-busy={pending || undefined}
               className={cn(
